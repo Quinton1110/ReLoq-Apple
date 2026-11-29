@@ -72,6 +72,7 @@ Changes reach the voice the next time it speaks, except the sample rate (below).
 - Shorten pauses: Never (the default), Only at end of text, or Always. It shortens the pauses ReLoq C adds by itself; a pause the text asks for keeps its length.
 - Phrase prediction: pauses in long sentences that have no punctuation. On by default.
 - Expand abbreviations: on by default, as in ReLoq C itself. Off reads abbreviations as they are written, so "sec 3" is not "section 3" and "5 in. wide" is not "5 inches wide". Off also turns off the abbreviation entries of the pronunciation dictionary, and titles such as "Dr." and "Mr." are then spelled out.
+- Whichever way that is set, a number followed by "Cal" or "cal", as on a food label, reads as calories in US English: "0 Cal" is "0 calories". "Cal" on its own is left alone.
 - Enable backquote voice tags: lets text change the voice with Eloquence-style backquote tags, as NVDA's option does. Off by default.
 
 ## Observations

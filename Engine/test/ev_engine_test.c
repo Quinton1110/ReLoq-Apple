@@ -12,7 +12,8 @@
  *      phonemes from the same instance, against a handle with none; timings of the loads.
  *   ... 6. phrase prediction on / off (sample counts, byte comparisons, a pooled handle switched);
  *   ... 10. "Shorten pauses" Never / Only at end of text / Always (sample counts, a handle in use switched).
- *   11. "Expand abbreviations" on / off (byte comparisons, phonemes, a handle in use switched, WWII with DICT_DIR).
+ *   11. "Expand abbreviations" on / off (byte comparisons, phonemes, a handle in use switched, WWII with DICT_DIR);
+ *   12. calories: a number then "Cal" is spoken as "calories", a bare "Cal" as the engine reads it.
  * Exit status non-zero on a failed check.
  */
 #include "../../Shared/Bridge/ev_bridge.c"
@@ -742,6 +743,33 @@ int main(void)
         }
 #undef FRESH_AB
         free(first.pcm); free(on.pcm); free(off.pcm); free(a.pcm); free(b.pcm); free(c.pcm);
+    }
+
+    /* 12. calories (ev_calories, ahead of the US English pre-pass): through the bridge "0 Cal" is "0 calories" and
+       "1 Cal" "1 calorie" sample for sample, a bare "Cal" is the engine's own reading, and other languages are
+       untouched. */
+    if (ev_engine_present()) {
+        ev_voice_params vp;
+        ev_voice *v;
+        buf_t cal, calories, one, calorie, bare, bare_raw, gb_cal, gb_raw;
+        v = ev_voice_open(1); ev_voice_preset_params(v, &vp); ev_voice_close(v);
+        vp.speed = EV_STANDARD_SPEED;
+#define FRESH_C(var, text) do { v = ev_voice_open(1); var = say(v, text, vp, 0, &rc); ev_voice_close(v); } while (0)
+        FRESH_C(cal, "Diet Coke, 0 Cal."); FRESH_C(calories, "Diet Coke, 0 calories.");
+        FRESH_C(one, "1 Cal"); FRESH_C(calorie, "1 calorie");
+        FRESH_C(bare, "Go Cal, beat Stanford.");
+        ev_set_text_prepass(0); FRESH_C(bare_raw, "Go Cal, beat Stanford."); ev_set_text_prepass(1);
+        CHECK(same_pcm(cal, calories), "calories: \"Diet Coke, 0 Cal.\" is \"Diet Coke, 0 calories.\" (%d frames)", cal.n);
+        CHECK(same_pcm(one, calorie), "calories: \"1 Cal\" is \"1 calorie\" (%d frames)", one.n);
+        CHECK(same_pcm(bare, bare_raw), "calories: a bare Cal is the engine's own reading (%d frames)", bare.n);
+#undef FRESH_C
+        v = ev_voice_open_lang(1, EV_LANG_ENGB); gb_cal = say(v, "0 Cal", vp, 0, &rc); ev_voice_close(v);
+        ev_set_text_prepass(0);
+        v = ev_voice_open_lang(1, EV_LANG_ENGB); gb_raw = say(v, "0 Cal", vp, 0, &rc); ev_voice_close(v);
+        ev_set_text_prepass(1);
+        CHECK(same_pcm(gb_cal, gb_raw), "calories: British English untouched (%d frames)", gb_cal.n);
+        free(cal.pcm); free(calories.pcm); free(one.pcm); free(calorie.pcm); free(bare.pcm); free(bare_raw.pcm);
+        free(gb_cal.pcm); free(gb_raw.pcm);
     }
 
     printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

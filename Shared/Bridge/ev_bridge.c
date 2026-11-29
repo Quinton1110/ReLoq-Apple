@@ -906,15 +906,79 @@ static int ev_lang_takes_utf8(int32_t lang)
    and why. The stub runs it too, so `make test` sees what ReLoq is handed. */
 #include "ev_marks.inc"
 
+/* ReLoq Apple's own addition to the US English pre-pass: a number followed by "Cal" or "cal" is calories. ReLoq C
+   reads the word as the name "Cal" ([.1kAl], heard as California's "Cal") whatever stands before it, and food
+   labels and menus write calories that way: "0 Cal" read as "0 Cal" (Quinton, 2026-11-26). So:
+     "0 Cal" "120 cal" "1,200 Cal." "2.5 cal" "0Cal"  -> "0 calories" ... ("1 Cal" -> "1 calorie"),
+     "100-Cal pack"                                    -> "100-calorie pack" (the adjective),
+   and left alone: a bare "Cal" ("Cal Ripken", "go Cal!"), "CAL", "Calc" / "Cals" / "Cal's" (not the word),
+   "B12 cal" (the number is part of a word) and ".50 cal" (a calibre: the number starts with its point).
+   The number is digits with "," or "." between them, standing on its own: at the start or after anything but a
+   letter, a digit or a point. Between it and the word: one space, a no-break space, a hyphen, or nothing. Works
+   on the Windows-1252 bytes, whose letters above ASCII count as letters (so "0 Calé" is not the word), while
+   their punctuation does not ("0 Cal•" is). Returns a new string, or NULL when there is nothing to change (or no
+   memory: the text then goes as it was). */
+static int ev_cal_letter(unsigned char c)
+{
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) return 1;
+    if (c >= 0xC0) return c != 0xD7 && c != 0xF7;                     /* Latin-1 letters, not the x and divide signs */
+    return c == 0x8A || c == 0x8C || c == 0x8E || c == 0x9A || c == 0x9C || c == 0x9E || c == 0x9F
+        || c == 0xAA || c == 0xB5 || c == 0xBA;                        /* S/Z/OE with carons, y diaeresis, ordinals, micro */
+}
+static int ev_cal_digit(unsigned char c) { return c >= '0' && c <= '9'; }
+
+static char *ev_calories(const char *in)
+{
+    size_t n = strlen(in), i, o = 0, from = 0, hits = 0;
+    char *out;
+    for (i = 0; i + 3 <= n; i++)
+        if ((in[i] == 'C' || in[i] == 'c') && in[i + 1] == 'a' && in[i + 2] == 'l') hits++;
+    if (!hits) return NULL;
+    out = (char *)malloc(n + hits * 7 + 1);          /* "Cal" -> " calories": at most 6 more bytes each */
+    if (!out) return NULL;
+    for (i = 0; i + 3 <= n; i++) {
+        size_t w = i, d, s;
+        int hyphen = 0, glued = 0, one;
+        if (!((in[w] == 'C' || in[w] == 'c') && in[w + 1] == 'a' && in[w + 2] == 'l')) continue;
+        if (w + 3 < n && (ev_cal_letter((unsigned char)in[w + 3]) || ev_cal_digit((unsigned char)in[w + 3])
+                          || in[w + 3] == '\'')) continue;                      /* Calc, Cals, Cal5, Cal's */
+        if (w == 0) continue;
+        d = w;                                                                  /* d: one past the number's last digit */
+        if (in[d - 1] == ' ' || (unsigned char)in[d - 1] == 0xA0) d--;
+        else if (in[d - 1] == '-') { d--; hyphen = 1; }
+        else glued = 1;
+        if (d == 0 || !ev_cal_digit((unsigned char)in[d - 1])) continue;
+        s = d;                                                                  /* s: the number's first byte */
+        while (s > 0 && (ev_cal_digit((unsigned char)in[s - 1])
+                         || ((in[s - 1] == ',' || in[s - 1] == '.') && s > 1 && ev_cal_digit((unsigned char)in[s - 2])
+                             && ev_cal_digit((unsigned char)in[s]))))
+            s--;
+        if (s > 0 && (ev_cal_letter((unsigned char)in[s - 1]) || in[s - 1] == '.')) continue;   /* B12 cal, .50 cal */
+        one = d - s == 1 && in[s] == '1';
+        memcpy(out + o, in + from, w - from); o += w - from;
+        if (glued) out[o++] = ' ';
+        memcpy(out + o, hyphen || one ? "calorie" : "calories", hyphen || one ? 7 : 8);
+        o += hyphen || one ? 7 : 8;
+        from = w + 3;
+        i = w + 2;
+    }
+    if (from == 0) { free(out); return NULL; }
+    memcpy(out + o, in + from, n - from); o += n - from;
+    out[o] = 0;
+    return out;
+}
+
 static char *ev_prepare_text(const char *utf8, int32_t lang)
 {
     char *b = ev_lang_takes_utf8(lang) ? ev_text_utf8_clean(utf8) : ev_text_to_bytes(utf8), *p;
     if (b && !ev_voice_tags_on)
         for (p = b; *p; p++) if (*p == '`') *p = ' ';
     /* US English only, as openevv: the mode is 0 (default reading) unless the text itself sets one with `ts,
-       which mk_rewrite follows token by token */
+       which mk_rewrite follows token by token. Calories first (ours, above), so the pre-pass sees plain words. */
     if (b && lang == EV_LANG_ENUS && !ev_prepass_off) {
-        char *r = mk_prepass(b, 0);
+        char *r = ev_calories(b);
+        if (r) { free(b); b = r; }
+        r = mk_prepass(b, 0);
         if (r) { free(b); b = r; }
     }
     return b;

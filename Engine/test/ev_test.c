@@ -401,6 +401,35 @@ int main(int argc, char **argv)
       ev_set_text_prepass(0); ev_text_fold("the km game", got, sizeof got); ev_set_text_prepass(1);
       CHECK(strcmp(got, "the km game") == 0, "the pre-pass switch turns it off: \"%s\"", got); }
 
+    /* Calories (ev_calories, ours, ahead of the pre-pass): a number followed by "Cal" or "cal" is calories, a bare
+       "Cal" is left alone; US English only, and the pre-pass switch turns it off with the rest */
+    { static const struct { const char *in, *out; } K[] = {
+        { "0 Cal", "0 calories" },                      { "Diet Coke, 0 Cal", "Diet Coke, 0 calories" },
+        { "120 cal", "120 calories" },                  { "1 Cal", "1 calorie" },
+        { "1,200 Cal.", "1,200 calories." },            { "2.5 cal per gram", "2.5 calories per gram" },
+        { "0Cal", "0 calories" },                       { "Fries (320 Cal)", "Fries (320 calories)" },
+        { "100-Cal pack", "100-calorie pack" },         { "100-200 Cal", "100-200 calories" },
+        { "Calories 0 Cal", "Calories 0 calories" },    { "0 Cal \xe2\x80\xa2 12 oz", "0 calories   12 oz" },   /* a lone bullet is spaces (the pre-pass) */
+        { "0\xc2\xa0" "Cal", "0\xa0" "calories" },      { "0 Cal, 5 Cal", "0 calories, 5 calories" },
+        { "Cal", "Cal" },                               { "Cal Ripken", "Cal Ripken" },
+        { "go Cal!", "go Cal!" },                       { "0 CAL", "0 CAL" },
+        { "5 Calc", "5 Calc" },                         { "2 Cals", "2 Cals" },
+        { "3 Cal's", "3 Cal's" },                       { "B12 cal", "B12 cal" },
+        { "a .50 cal rifle", "a .50 cal rifle" },       { "the local 5", "the local 5" },
+        { "5 Cal\xc3\xa9", "5 Cal\xe9" },
+      };
+      char got[256]; int k, bad = 0;
+      for (k = 0; k < (int)(sizeof K / sizeof K[0]); k++) {
+          ev_text_fold(K[k].in, got, sizeof got);
+          if (strcmp(got, K[k].out) != 0) { bad++; printf("     calories \"%s\" -> \"%s\" (want \"%s\")\n", K[k].in, got, K[k].out); }
+      }
+      CHECK(bad == 0, "calories: %d of %d (a number then Cal is calories, a bare Cal is not)",
+            (int)(sizeof K / sizeof K[0]) - bad, (int)(sizeof K / sizeof K[0]));
+      ev_text_fold_lang("0 Cal", EV_LANG_ENGB, got, sizeof got);
+      CHECK(strcmp(got, "0 Cal") == 0, "calories: US English only, as the pre-pass (British English \"%s\")", got);
+      ev_set_text_prepass(0); ev_text_fold("0 Cal", got, sizeof got); ev_set_text_prepass(1);
+      CHECK(strcmp(got, "0 Cal") == 0, "calories: the pre-pass switch turns it off too: \"%s\"", got); }
+
     /* "Expand abbreviations": on by default (the engine's own), the switch reads back */
     { int was = ev_abbreviations();
       ev_set_abbreviations(0);
