@@ -473,14 +473,14 @@ int main(int argc, char **argv)
     CHECK(ev_sample_rate_supported(22050) && ev_sample_rate_supported(48000) && !ev_sample_rate_supported(12000)
           && ev_sample_rate_native(16000) && !ev_sample_rate_native(9000), "rates: the seven codes, all native");
 
-    /* phrase prediction: on by default, the switch reads back; the stub's audio ignores it (the engine
-       half is measured in `make engine-test`) */
+    /* phrase prediction: off by default (ReLoq C's and its NVDA add-on's), the switch reads back; the stub's audio
+       ignores it (the engine half is measured in `make engine-test`) */
     { int was = ev_phrase_prediction();
-      ev_set_phrase_prediction(0);
+      ev_set_phrase_prediction(1);
       b = render(v, "Hello from Eloquence Voices.", &base, 0, &rc);
-      CHECK(was == 1 && ev_phrase_prediction() == 0 && rc == 0 && b.n == a.n,
-            "phrase prediction: on by default, off reads back, the stub speaks the same (%d frames)", b.n);
-      ev_set_phrase_prediction(1); free(b.pcm); }
+      CHECK(was == 0 && ev_phrase_prediction() == 1 && rc == 0 && b.n == a.n,
+            "phrase prediction: off by default, on reads back, the stub speaks the same (%d frames)", b.n);
+      ev_set_phrase_prediction(0); free(b.pcm); }
 
     free(a.pcm);
     ev_voice_close(v);

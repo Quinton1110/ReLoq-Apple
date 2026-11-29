@@ -258,8 +258,9 @@ int ev_dict_user_entries(void);
 void ev_set_voice_tags(int on);
 int ev_voice_tags(void);
 
-/* "Phrase prediction", process-wide, default ON (IBM's engine and our openevv fork both start with it on;
-   upstream openevv turned it off by default on 2026-10-06, 3352370; ReLoq C also starts with it off). The
+/* "Phrase prediction", process-wide, default OFF since 2026-11-29: ReLoq C starts every instance with it off and
+   its NVDA add-on defaults it off ("Phrase prediction", addon/synth/synthDrivers/reloqC/__init__.py). Before that
+   it was ON, as IBM's engine and our openevv fork had it (upstream openevv turned it off on 2026-10-06, 3352370). The
    engine's environment parameter 11: in a long stretch with no punctuation it guesses where a phrase ends
    and pauses there, and it lets two rules decide a comma is not a break. Off: no guessed pauses, and every
    comma pauses.

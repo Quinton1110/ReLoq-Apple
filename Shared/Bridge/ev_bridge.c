@@ -996,9 +996,9 @@ static char *ev_prepare_text(const char *utf8, int32_t lang)
     return b;
 }
 
-/* "Phrase prediction" (ev_bridge.h): process-wide, default ON; the app's switch reaches it through
+/* "Phrase prediction" (ev_bridge.h): process-wide, default OFF (ReLoq C's and its NVDA add-on's); the app's switch reaches it through
    configureEngine() before every request. */
-static volatile int ev_phrase_prediction_on = 1;
+static volatile int ev_phrase_prediction_on = 0;
 
 void ev_set_phrase_prediction(int on) { ev_phrase_prediction_on = on ? 1 : 0; }
 int ev_phrase_prediction(void) { return ev_phrase_prediction_on; }

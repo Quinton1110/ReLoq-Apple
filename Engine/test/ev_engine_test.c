@@ -564,15 +564,19 @@ int main(void)
         ev_voice *v;
         buf_t first, on, off, pooled_off, pooled_on, comma_on, comma_off;
         FILE *f;
-        CHECK(ev_phrase_prediction() == 1, "phrase prediction is on by default");
+        CHECK(ev_phrase_prediction() == 0, "phrase prediction is off by default (ReLoq C's NVDA add-on's default)");
+        { ECIHand raw = eciNewEx(EV_LANG_ENUS);
+          CHECK(raw != NULL_ECI_HAND && eciGetParam(raw, EV_ECI_PHRASE_PREDICTION) == 0,
+                "a ReLoq C instance starts with phrase prediction off too: %d", raw ? eciGetParam(raw, EV_ECI_PHRASE_PREDICTION) : -9);
+          if (raw) eciDelete(raw); }
         v = ev_voice_open(1); ev_voice_preset_params(v, &vp); ev_voice_close(v);
         vp.speed = EV_STANDARD_SPEED;
 #define FRESH(var, text) do { v = ev_voice_open(1); var = say(v, text, vp, 0, &rc); ev_voice_close(v); } while (0)
         FRESH(first, s41);
         ev_set_phrase_prediction(1); FRESH(on, s41); FRESH(comma_on, "Paris, France");
         ev_set_phrase_prediction(0); FRESH(off, s41); FRESH(comma_off, "Paris, France");
-        CHECK(on.n == first.n && memcmp(on.pcm, first.pcm, (size_t)on.n * 2) == 0,
-              "prediction on is the engine's default output: %d frames, byte-identical", on.n);
+        CHECK(off.n == first.n && memcmp(off.pcm, first.pcm, (size_t)off.n * 2) == 0,
+              "prediction off is the default output: %d frames, byte-identical", off.n);
         CHECK(off.n > 0 && off.n < on.n,
               "prediction off drops the guessed pause in issue 41's sentence: %d frames vs %d on (%.0f ms shorter)",
               off.n, on.n, (on.n - off.n) * 1000.0 / EV_NATIVE_SAMPLE_RATE);
@@ -603,6 +607,7 @@ int main(void)
         ev_voice_close(v);
         ev_dict_configure_user(NULL, NULL, NULL);
         remove(umain); rmdir(udir);
+        ev_set_phrase_prediction(0);     /* back to the default for the sections after this one */
 #undef FRESH
         free(first.pcm); free(on.pcm); free(off.pcm); free(pooled_off.pcm); free(pooled_on.pcm);
         free(comma_on.pcm); free(comma_off.pcm);

@@ -222,9 +222,10 @@ extension VoiceSettingsStore {
         set { groupDefaults.set(newValue, forKey: DictKey.voiceTags) }
     }
 
-    /// "Phrase prediction" - ON by default (the engine's own default; unset = on), ev_bridge.h.
+    /// "Phrase prediction" - OFF by default (unset = off), as in ReLoq C itself and its NVDA add-on; ev_bridge.h. Until
+    /// 2026-11-29 unset meant on: a copy whose switch was never touched now has it off, a value the user set is kept.
     var phrasePredictionEnabled: Bool {
-        get { groupDefaults.object(forKey: DictKey.phrasePrediction) as? Bool ?? true }
+        get { groupDefaults.object(forKey: DictKey.phrasePrediction) as? Bool ?? false }
         set { groupDefaults.set(newValue, forKey: DictKey.phrasePrediction) }
     }
 
