@@ -269,6 +269,11 @@ public final class EloquenceVoicesProvider: AVSpeechSynthesisProviderAudioUnit {
         log.notice("prosody voice=\(def.slug, privacy: .public) shape=\(shape, privacy: .public) segPitch=\(segPitch, privacy: .public)")
 
         let stream = self.stream
+        // How the previous utterance ended and how long ago (before begin(), which may end it), and the switches that
+        // change phrasing: together with skel= they tell a sentence the host cut in two (prev=done+small, the line
+        // before ends in a letter) from one this extension split (| inside skel=) or the engine phrased (pp1).
+        let prev = PCMStream.previousEnding()
+        let switches = Self.switchSummary()
         let g = stream.begin(label: def.slug, sampleRate: Double(hz))
         let started = Date()
         let au = auSummary(hz: hz)
@@ -301,13 +306,20 @@ public final class EloquenceVoicesProvider: AVSpeechSynthesisProviderAudioUnit {
             log.notice("dictionary voice=\(def.slug, privacy: .public) \(dict, privacy: .public)")
             // ReLoq refused (part of) the text: its error code and stage, no words (ev_voice_engine_error)
             let refused = EloquenceEngine.shared.lastEngineError.map { " engineErr=\($0.code) stage=\($0.stage)" } ?? ""
-            Self.appendStatus(String(format: "%@ voice=%@ segments=%d rateSource=%@ hz=%d %@ told: %@ rc=%d%@ frames=%d elapsed=%.3fs footprintMB=%.1f engine=%@ shape=%@ segPitch=%@ skel=%@ %@",
+            Self.appendStatus(String(format: "%@ voice=%@ segments=%d rateSource=%@ hz=%d %@ told: %@ rc=%d%@ frames=%d elapsed=%.3fs footprintMB=%.1f engine=%@ prev=%@ %@ shape=%@ segPitch=%@ skel=%@ %@",
                                      ISO8601DateFormatter().string(from: Date()), def.slug, segments.count, rateSource, hz, au,
                                      told.summary, rc, refused, frames, elapsed, mb, EloquenceEngine.engineDescription,
-                                     shape, segPitch, skel, dict))
+                                     prev, switches, shape, segPitch, skel, dict))
         }
         // Return once the first audio exists (typically a few milliseconds).
         stream.waitForAudio(g, timeout: 0.3)
+    }
+
+    /// The settings that change where the engine pauses and how it phrases, as the status line gives them:
+    /// "pp1 pm=never vop=normal ab1" (Phrase prediction, Shorten pauses, VoiceOver pauses, Expand abbreviations).
+    static func switchSummary(_ store: VoiceSettingsStore = .shared) -> String {
+        "pp\(store.phrasePredictionEnabled ? 1 : 0) pm=\(store.shortenPauses.rawValue) vop=\(store.voiceOverPauses.rawValue)"
+            + " ab\(store.abbreviationsEnabled ? 1 : 0)"
     }
 
     /// Per segment: semitones asked -> pitch dial told, e.g. "[-2.81>59 0.00>65]" (at most 12 shown).

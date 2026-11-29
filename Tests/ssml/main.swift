@@ -100,6 +100,13 @@ check(shape == "P0{pitch=+0.0% volume=-3dB rate=130%} S P1{pitch=-14.999996%} /P
 let skel = SSML.textSkeleton(SSML.segments("<speak><s>KNIGHT MANAGER, Grouped, 1 hour ago, \u{1F4EF} Announcement from Maximilian , The Bone \u{200E}Forest (Yellow Zone).</s><s>Zebrafish 4471</s></speak>"))
 check(skel == "a_a,_a,_9_a_a,_*_a_a_a_,_a_a_*a_(a_a).|a_9", "text skeleton: \(skel)")
 check(!skel.contains("Zebrafish") && !skel.contains("4471") && !skel.contains("KNIGHT"), "the skeleton carries none of the words or numbers")
+// a long request: its start and its end, so a request that stops mid-sentence (ends in a letter) shows
+let longText = (1...40).map { "word\($0)" }.joined(separator: " ")
+let longSkel = SSML.textSkeleton(SSML.segments("<speak><s>Start, " + longText + " end</s></speak>"))
+let longSkelDot = SSML.textSkeleton(SSML.segments("<speak><s>Start, " + longText + " end.</s></speak>"))
+check(longSkel.count == 122 && longSkel.hasPrefix("a,_a9_a9") && longSkel.contains("...") && longSkel.hasSuffix("_a9_a"),
+      "a long skeleton keeps its start and its end, cut in the middle: \(longSkel)")
+check(longSkelDot.hasSuffix("_a9_a."), "a long request's final full stop survives the cut: ...\(longSkelDot.suffix(12))")
 check(!shape.contains("Zebrafish") && !shape.contains("Quixotic") && !shape.contains("4471"), "shape carries none of the spoken words")
 let hostile = SSML.prosodyShape(#"<prosody pitch="say my secret words out loud please">x</prosody>"#)
 check(hostile == "P0{pitch=saymysecretwords} /P", "attribute values are filtered and cut to 16 characters: \(hostile)")

@@ -111,6 +111,7 @@ final class PCMStream {
     func begin(label: String = "", sampleRate rate: Double? = nil) -> UInt64 {
         cond.lock()
         let ending = pauseEnding("replaced by a new request")
+        if playing { Self.noteEnding("replaced") }
         gen &+= 1
         dropAll()
         if let ending { say(ending) }        // after the free, so its heldS= is what is left
@@ -174,6 +175,7 @@ final class PCMStream {
     func cancel(_ why: Ending = .cancelled) {
         cond.lock(); defer { cond.unlock() }
         let ending = pauseEnding(why.rawValue)
+        if playing { Self.noteEnding(why == .released ? "released" : "cancelled") }
         gen &+= 1
         dropAll()
         if let ending { say(ending) }
@@ -314,6 +316,7 @@ final class PCMStream {
         if done {
             chunks.removeAll()
             headPos = 0
+            if playing { Self.noteEnding("done", at: now) }
             playing = false
         }
         cond.unlock()
@@ -341,6 +344,27 @@ final class PCMStream {
         queued -= done
         Self.addHeld(-done, sampleRate)
         return done
+    }
+
+    // MARK: - Process-wide: how the last utterance ended (for the status line)
+
+    /// How the most recent utterance of any stream in this process ended ("done": played to its end; "cancelled";
+    /// "replaced" by a new request; "released" with its audio unit) and when. The next request's status line says
+    /// it as prev=done+35ms: a request that comes within moments of one that played to its end is the host reading
+    /// on, so if that one stopped mid-sentence (its skel= ends in a letter), the host cut the sentence in two. A leaf
+    /// lock, taken with a stream's lock held and never the other way round; nothing spoken is kept.
+    private static let endingLock = NSLock()
+    private static var lastEnding: (how: String, at: Date)?
+
+    private static func noteEnding(_ how: String, at: Date = Date()) {
+        endingLock.lock(); lastEnding = (how, at); endingLock.unlock()
+    }
+
+    /// "done+35ms", "cancelled+2ms", ..., or "none" before the first utterance ended.
+    static func previousEnding(now: Date = Date()) -> String {
+        endingLock.lock(); let e = lastEnding; endingLock.unlock()
+        guard let e else { return "none" }
+        return String(format: "%@+%.0fms", e.how, max(0, now.timeIntervalSince(e.at) * 1000))
     }
 
     // MARK: - Process-wide: memory held, the pause monitor, giving a thread up

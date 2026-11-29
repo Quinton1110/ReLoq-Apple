@@ -66,4 +66,8 @@ the Mac slice and runs it (pitch in hertz, the dictionary by phonemes, phrase pr
 - Threads: one utterance at a time per handle; `EloquenceEngine.swift` pools handles per voice, on threads
   the extension owns.
 - Privacy: nothing logs or stores the text it speaks. The extension writes structure and numbers only
-  (rate, voice, audio unit, timings, memory) to `Documents/engine-status.txt` in its own container.
+  (rate, voice, audio unit, timings, memory) to `Documents/engine-status.txt` in its own container. Each request's
+  line also says how the previous utterance ended and how long before (`prev=done+35ms`), the settings that change
+  phrasing (`pp1 pm=never vop=normal ab1`), and the punctuation skeleton of the text (`skel=`, letters as `a`,
+  digits as `9`, segments split by `|`; a long one keeps its start and its end), so a sentence cut between two
+  requests, split inside one, or phrased by the engine can be told apart from a capture.

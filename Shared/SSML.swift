@@ -524,7 +524,8 @@ enum SSML {
     /// direction mark) `*`, ASCII punctuation as it is; segments joined by `|`, cut at 120 characters.
     /// No word can be read back from it - it says where the commas and segment boundaries fall, which is
     /// what "is there a pause after Grouped?" needs (2026-09-24): "KNIGHT MANAGER, Grouped, 1 hour" is
-    /// `a_a,_a,_9_a`.
+    /// `a_a,_a,_9_a`. A long one keeps its first 60 and last 59 characters around "...": how a request ENDS is
+    /// what shows a sentence handed over in two requests (the first ends in a letter, not . ! ?; 2026-11-28).
     static func textSkeleton(_ segments: [Segment]) -> String {
         var out = ""
         for (n, seg) in segments.enumerated() {
@@ -543,7 +544,7 @@ enum SSML {
                 last = c
             }
         }
-        if out.count > 120 { out = String(out.prefix(120)) + "..." }
+        if out.count > 120 { out = String(out.prefix(60)) + "..." + String(out.suffix(59)) }
         return out.isEmpty ? "none" : out
     }
 
