@@ -112,6 +112,7 @@ enum PronunciationDictionary {
                                           userPaths: [String], _ store: VoiceSettingsStore = .shared) {
         ev_set_voice_tags(store.voiceTagsEnabled ? 1 : 0)
         ev_set_phrase_prediction(store.phrasePredictionEnabled ? 1 : 0)
+        ev_set_abbreviations(store.abbreviationsEnabled ? 1 : 0)
         store.applyTone()
         store.applyPauses()
         ev_dict_set_listen(lang.eci, nil, 0)
@@ -128,7 +129,7 @@ enum PronunciationDictionary {
     /// whenever there are any (whatever the switch says - they are the user's own list), and the
     /// language's community files when the switch is on and the installed release has them. Cheap to call
     /// before every request (the bridge acts only on a change, and re-reads a user file only when it
-    /// changed). Also hands the bridge the "Enable backquote voice tags" and "Phrase prediction" switches, the tone
+    /// changed). Also hands the bridge the "Enable backquote voice tags", "Phrase prediction" and "Expand abbreviations" switches, the tone
     /// controls (equalizer, treble, Mellow) and "Shorten pauses", and - given the request's
     /// text - applies a Listen marker the dictionary editor left (ListenMarker below). Returns whether a
     /// COMMUNITY dictionary is configured for the language (US English for nil).
@@ -137,6 +138,7 @@ enum PronunciationDictionary {
                                 _ store: VoiceSettingsStore = .shared) -> Bool {
         ev_set_voice_tags(store.voiceTagsEnabled ? 1 : 0)
         ev_set_phrase_prediction(store.phrasePredictionEnabled ? 1 : 0)
+        ev_set_abbreviations(store.abbreviationsEnabled ? 1 : 0)
         store.applyTone()
         store.applyPauses()
         var configured = false
@@ -195,6 +197,7 @@ extension VoiceSettingsStore {
         static let layout = "dict.layout"
         static let voiceTags = "engine.voiceTags"
         static let phrasePrediction = "engine.phrasePrediction"
+        static let abbreviations = "engine.abbreviations"
     }
 
     /// Entry counts of another language's installed files: [main, root, abbr], empty when none.
@@ -223,6 +226,13 @@ extension VoiceSettingsStore {
     var phrasePredictionEnabled: Bool {
         get { groupDefaults.object(forKey: DictKey.phrasePrediction) as? Bool ?? true }
         set { groupDefaults.set(newValue, forKey: DictKey.phrasePrediction) }
+    }
+
+    /// "Expand abbreviations" - ON by default (the engine's own default; unset = on), ev_bridge.h. Off reads
+    /// abbreviations as written ("sec 3", "in."), and the dictionaries' abbreviation entries are not used either.
+    var abbreviationsEnabled: Bool {
+        get { groupDefaults.object(forKey: DictKey.abbreviations) as? Bool ?? true }
+        set { groupDefaults.set(newValue, forKey: DictKey.abbreviations) }
     }
 
     /// "Dictionary source": which repository (DictionarySourceChoice; unset = IBMTTSDictionaries by eigencrow).

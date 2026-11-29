@@ -12,6 +12,7 @@
  *      phonemes from the same instance, against a handle with none; timings of the loads.
  *   ... 6. phrase prediction on / off (sample counts, byte comparisons, a pooled handle switched);
  *   ... 10. "Shorten pauses" Never / Only at end of text / Always (sample counts, a handle in use switched).
+ *   11. "Expand abbreviations" on / off (byte comparisons, phonemes, a handle in use switched, WWII with DICT_DIR).
  * Exit status non-zero on a failed check.
  */
 #include "../../Shared/Bridge/ev_bridge.c"
@@ -682,6 +683,65 @@ int main(void)
               b.n, c.n);
 #undef FRESH_PM
         free(first.pcm); free(never.pcm); free(end.pcm); free(always.pcm); free(a.pcm); free(b.pcm); free(c.pcm);
+    }
+
+    /* 11. "Expand abbreviations" (eciDictionary; ev_set_abbreviations). On (the default) is the engine's own output
+       byte for byte; off reads the engine's abbreviations as written ("sec 3" is not "section", "5 in. wide" not
+       "inches") and drops the community abbreviation entries (WWII, with DICT_DIR); on ONE handle kept open, a
+       change is heard on the next utterance. */
+    if (ev_engine_present()) {
+        const char *s = "Add 5 in. wide, then wait 3 sec 3 times.";
+        ev_voice_params vp;
+        ev_voice *v;
+        buf_t first, on, off, a, b, c;
+        char p_on[512], p_off[512], i_on[512], i_off[512];
+        CHECK(ev_abbreviations() == 1, "expand abbreviations is on by default");
+        v = ev_voice_open(1); ev_voice_preset_params(v, &vp); ev_voice_close(v);
+        vp.speed = EV_STANDARD_SPEED;
+#define FRESH_AB(var) do { v = ev_voice_open(1); var = say(v, s, vp, 0, &rc); ev_voice_close(v); } while (0)
+        FRESH_AB(first);
+        ev_set_abbreviations(1); FRESH_AB(on);
+        ev_set_abbreviations(0); FRESH_AB(off);
+        ev_set_abbreviations(1);
+        CHECK(same_pcm(on, first), "expand abbreviations on: the engine's own output, byte for byte (%d frames)", on.n);
+        CHECK(off.n > 0 && !same_pcm(off, on), "expand abbreviations off: another reading (%d frames vs %d on)", off.n, on.n);
+        v = ev_voice_open(1);
+        a = say(v, s, vp, 0, &rc);
+        strncpy(p_on, phonemes(v, "sec 3"), sizeof p_on - 1); p_on[sizeof p_on - 1] = 0;
+        strncpy(i_on, phonemes(v, "5 in. wide"), sizeof i_on - 1); i_on[sizeof i_on - 1] = 0;
+        ev_set_abbreviations(0);
+        b = say(v, s, vp, 0, &rc);
+        strncpy(p_off, phonemes(v, "sec 3"), sizeof p_off - 1); p_off[sizeof p_off - 1] = 0;
+        strncpy(i_off, phonemes(v, "5 in. wide"), sizeof i_off - 1); i_off[sizeof i_off - 1] = 0;
+        ev_set_abbreviations(1);
+        c = say(v, s, vp, 0, &rc);
+        CHECK(strstr(p_on, "SXn") && !strstr(p_off, "SXn"), "sec 3: \"section\" with abbreviations,%s without", p_off);
+        CHECK(strstr(i_on, "CXz") && !strstr(i_off, "CXz"), "5 in. wide: \"inches\" with abbreviations,%s without", i_off);
+        CHECK(same_pcm(a, on) && same_pcm(b, off) && same_pcm(c, on),
+              "expand abbreviations on a handle in use: off heard on its next utterance (%d frames), on again after it (%d)",
+              b.n, c.n);
+        ev_voice_close(v);
+        if (dir) {
+            char mainp[1024], rootp[1024], abbrp[1024], w_on[512], w_off[512];
+            buf_t t;
+            snprintf(mainp, sizeof mainp, "%s/ENUmain.dic", dir);
+            snprintf(rootp, sizeof rootp, "%s/ENURoot.dic", dir);
+            snprintf(abbrp, sizeof abbrp, "%s/ENUabbr.dic", dir);
+            ev_dict_configure(mainp, rootp, abbrp);
+            v = ev_voice_open(1);
+            t = say(v, "WWII", vp, 0, &rc); free(t.pcm);
+            strncpy(w_on, phonemes(v, "WWII"), sizeof w_on - 1); w_on[sizeof w_on - 1] = 0;
+            ev_set_abbreviations(0);
+            t = say(v, "WWII", vp, 0, &rc); free(t.pcm);
+            strncpy(w_off, phonemes(v, "WWII"), sizeof w_off - 1); w_off[sizeof w_off - 1] = 0;
+            ev_set_abbreviations(1);
+            CHECK(strstr(w_on, "wRld") && !strstr(w_off, "wRld"),
+                  "the community abbreviation WWII: \"world war\" with abbreviations,%s without", w_off);
+            ev_voice_close(v);
+            ev_dict_configure(NULL, NULL, NULL);
+        }
+#undef FRESH_AB
+        free(first.pcm); free(on.pcm); free(off.pcm); free(a.pcm); free(b.pcm); free(c.pcm);
     }
 
     printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);

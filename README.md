@@ -71,6 +71,7 @@ Changes reach the voice the next time it speaks, except the sample rate (below).
 - Mellow mode: ReLoq's mellower sound, a little less energy around 3 to 5 kHz. It is offered at 16 kHz and above, because below that it does nothing.
 - Shorten pauses: Never (the default), Only at end of text, or Always. It shortens the pauses ReLoq C adds by itself; a pause the text asks for keeps its length.
 - Phrase prediction: pauses in long sentences that have no punctuation. On by default.
+- Expand abbreviations: on by default, as in ReLoq C itself. Off reads abbreviations as they are written, so "sec 3" is not "section 3" and "5 in. wide" is not "5 inches wide". Off also turns off the abbreviation entries of the pronunciation dictionary, and titles such as "Dr." and "Mr." are then spelled out.
 - Enable backquote voice tags: lets text change the voice with Eloquence-style backquote tags, as NVDA's option does. Off by default.
 
 ## Observations

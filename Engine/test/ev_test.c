@@ -401,6 +401,14 @@ int main(int argc, char **argv)
       ev_set_text_prepass(0); ev_text_fold("the km game", got, sizeof got); ev_set_text_prepass(1);
       CHECK(strcmp(got, "the km game") == 0, "the pre-pass switch turns it off: \"%s\"", got); }
 
+    /* "Expand abbreviations": on by default (the engine's own), the switch reads back */
+    { int was = ev_abbreviations();
+      ev_set_abbreviations(0);
+      int off = ev_abbreviations();
+      ev_set_abbreviations(7);
+      CHECK(was == 1 && off == 0 && ev_abbreviations() == 1,
+            "expand abbreviations: on by default, off reads back, any non-zero is on"); }
+
     /* The tone controls: flat and Mellow off by default (ReLoq's own), one packed word, clamped */
     { int b, m, t, me;
       ev_tone(&b, &m, &t, &me);

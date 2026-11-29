@@ -952,6 +952,11 @@ static volatile int ev_pause_mode_on = 0;
 void ev_set_pause_mode(int mode) { ev_pause_mode_on = mode < 0 ? 0 : mode > 2 ? 2 : mode; }
 int ev_pause_mode(void) { return ev_pause_mode_on; }
 
+/* "Expand abbreviations" (ev_bridge.h): on by default, the engine's own default; eciDictionary 0 on, 1 off. */
+static volatile int ev_abbreviations_on = 1;
+void ev_set_abbreviations(int on) { ev_abbreviations_on = on ? 1 : 0; }
+int ev_abbreviations(void) { return ev_abbreviations_on; }
+
 int ev_text_fold(const char *utf8, char *out, int room) { return ev_text_fold_lang(utf8, EV_LANG_ENUS, out, room); }
 
 int ev_text_fold_lang(const char *utf8, int32_t lang, char *out, int room)
@@ -1033,6 +1038,7 @@ struct ev_voice {
     int       phrase_pred;  /* the phrase prediction (env 11) the instance has */
     int       tone;         /* ReLoq: the tone word (ev_tone_word) the instance has; EV_TONE_FLAT = ReLoq's defaults */
     int       pause_mode;   /* ReLoq: RELOQ_ECI_PAUSE_MODE as the instance has it; 0 = ReLoq's default */
+    int       abbr_off;     /* eciDictionary as the instance has it: 0 = abbreviations expanded (the default), 1 = not */
     int       engine_error; /* ReLoq: RELOQ_ECI_LAST_ERROR after a failed eciSynthesize (0 = none) */
     int       engine_stage; /* ReLoq: RELOQ_ECI_FAILURE_STAGE with it */
 };
@@ -1054,6 +1060,7 @@ static int ev_voice_new_instance(ev_voice *v, int pp)
     v->phrase_pred = pp;
     v->tone = EV_TONE_FLAT;   /* a new instance has ReLoq's defaults: flat, Mellow off */
     v->pause_mode = 0;        /* and its original pauses */
+    v->abbr_off = 0;          /* and its abbreviations expanded */
     v->rate_hz = 0;
     v->input_type = 0;
     eciRegisterCallback(v->h, ev_on_message, v);
@@ -1342,6 +1349,14 @@ int ev_voice_speak(ev_voice *v, const char *text, const ev_request *req, ev_pcm_
         if (want != v->pause_mode) {
             if (eciSetParam(v->h, RELOQ_ECI_PAUSE_MODE, want) < 0) return -1;
             v->pause_mode = want;
+        }
+    }
+    /* "Expand abbreviations", the same way: eciDictionary 0 (the engine's default, so nothing is set) or 1. */
+    {
+        int want = ev_abbreviations_on ? 0 : 1;
+        if (want != v->abbr_off) {
+            if (eciSetParam(v->h, eciDictionary, want) < 0) return -1;
+            v->abbr_off = want;
         }
     }
 

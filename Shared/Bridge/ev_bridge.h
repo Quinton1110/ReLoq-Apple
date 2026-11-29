@@ -293,6 +293,18 @@ void ev_set_pause_mode(int mode);
 int ev_pause_mode(void);
 int ev_pause_mode_available(void);
 
+/* "Expand abbreviations", process-wide, default ON (the engine's own default, and the default of ReLoq C's NVDA
+   add-on, "Use abbreviation dictionary"). The standard ECI parameter eciDictionary (3; RELOQ_ECI_DICTIONARY):
+   0 = abbreviations expanded, 1 = read as written. Off turns off the engine's own abbreviation rules ("sec 3" is
+   "sec three", not "section three"; "5 in. wide" is not "inches") AND the abbreviation entries of the
+   dictionaries in force (the community abbreviation file and the user's own); main and root entries stay in
+   force. It also costs the readings that need them: "Dr. Smith" and "Mr. Jones" are spelled, with a full stop
+   after the letters (measured, ReLoq C 1.4.1 and 2.0). Handled like "Shorten pauses": the app hands it over in
+   configureEngine() before every request, and a handle is told only when the value differs from what it has
+   (at the default, never). The stub keeps the value and ignores it. */
+void ev_set_abbreviations(int on);
+int ev_abbreviations(void);
+
 /* openevv's US English text pre-pass (Shared/Bridge/ev_marks.inc), which ReLoq C is handed text through:
    on by default; off only for comparisons on the Mac. (The openevv engine did it itself.) */
 void ev_set_text_prepass(int on);

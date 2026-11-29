@@ -31,6 +31,7 @@ struct ContentView: View {
     @State private var dictCustomLink = VoiceSettingsStore.shared.dictionaryCustomLink
     @State private var voiceTags = VoiceSettingsStore.shared.voiceTagsEnabled
     @State private var phrasePrediction = VoiceSettingsStore.shared.phrasePredictionEnabled
+    @State private var abbreviations = VoiceSettingsStore.shared.abbreviationsEnabled
     @State private var sampleRate = VoiceSettingsStore.shared.sampleRate
     @State private var tone = VoiceSettingsStore.shared.tone
     @State private var trebleDB = VoiceSettingsStore.shared.trebleDB
@@ -231,6 +232,9 @@ struct ContentView: View {
                     Toggle("Phrase prediction", isOn: Binding(
                         get: { phrasePrediction },
                         set: { on in phrasePrediction = on; store.phrasePredictionEnabled = on }))
+                    Toggle("Expand abbreviations", isOn: Binding(
+                        get: { abbreviations },
+                        set: { on in abbreviations = on; store.abbreviationsEnabled = on }))
                 }
 
                 Section {
