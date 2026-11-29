@@ -294,7 +294,7 @@ void ev_set_pause_mode(int mode);
 int ev_pause_mode(void);
 int ev_pause_mode_available(void);
 
-/* "Expand abbreviations", process-wide, default ON (the engine's own default, and the default of ReLoq C's NVDA
+/* "Abbreviation dictionary", process-wide, default ON (the engine's own default, and the default of ReLoq C's NVDA
    add-on, "Use abbreviation dictionary"). The standard ECI parameter eciDictionary (3; RELOQ_ECI_DICTIONARY):
    0 = abbreviations expanded, 1 = read as written. Off turns off the engine's own abbreviation rules ("sec 3" is
    "sec three", not "section three"; "5 in. wide" is not "inches") AND the abbreviation entries of the

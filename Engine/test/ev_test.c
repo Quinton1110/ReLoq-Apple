@@ -510,7 +510,7 @@ int main(int argc, char **argv)
       int off = ev_abbreviations();
       ev_set_abbreviations(7);
       CHECK(was == 1 && off == 0 && ev_abbreviations() == 1,
-            "expand abbreviations: on by default, off reads back, any non-zero is on"); }
+            "abbreviation dictionary: on by default, off reads back, any non-zero is on"); }
 
     /* The tone controls: flat and Mellow off by default (ReLoq's own), one packed word, clamped */
     { int b, m, t, me;

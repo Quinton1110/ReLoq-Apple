@@ -12,7 +12,7 @@
  *      phonemes from the same instance, against a handle with none; timings of the loads.
  *   ... 6. phrase prediction on / off (sample counts, byte comparisons, a pooled handle switched);
  *   ... 10. "Shorten pauses" Never / Only at end of text / Always (sample counts, a handle in use switched).
- *   11. "Expand abbreviations" on / off (byte comparisons, phonemes, a handle in use switched, WWII with DICT_DIR);
+ *   11. "Abbreviation dictionary" on / off (byte comparisons, phonemes, a handle in use switched, WWII with DICT_DIR);
  *   12. calories: a number then "Cal" is spoken as "calories", a bare "Cal" as the engine reads it.
  * Exit status non-zero on a failed check.
  */
@@ -691,7 +691,7 @@ int main(void)
         free(first.pcm); free(never.pcm); free(end.pcm); free(always.pcm); free(a.pcm); free(b.pcm); free(c.pcm);
     }
 
-    /* 11. "Expand abbreviations" (eciDictionary; ev_set_abbreviations). On (the default) is the engine's own output
+    /* 11. "Abbreviation dictionary" (eciDictionary; ev_set_abbreviations). On (the default) is the engine's own output
        byte for byte; off reads the engine's abbreviations as written ("sec 3" is not "section", "5 in. wide" not
        "inches") and drops the community abbreviation entries (WWII, with DICT_DIR); on ONE handle kept open, a
        change is heard on the next utterance. */
@@ -701,7 +701,7 @@ int main(void)
         ev_voice *v;
         buf_t first, on, off, a, b, c;
         char p_on[512], p_off[512], i_on[512], i_off[512];
-        CHECK(ev_abbreviations() == 1, "expand abbreviations is on by default");
+        CHECK(ev_abbreviations() == 1, "abbreviation dictionary is on by default");
         v = ev_voice_open(1); ev_voice_preset_params(v, &vp); ev_voice_close(v);
         vp.speed = EV_STANDARD_SPEED;
 #define FRESH_AB(var) do { v = ev_voice_open(1); var = say(v, s, vp, 0, &rc); ev_voice_close(v); } while (0)
@@ -709,8 +709,8 @@ int main(void)
         ev_set_abbreviations(1); FRESH_AB(on);
         ev_set_abbreviations(0); FRESH_AB(off);
         ev_set_abbreviations(1);
-        CHECK(same_pcm(on, first), "expand abbreviations on: the engine's own output, byte for byte (%d frames)", on.n);
-        CHECK(off.n > 0 && !same_pcm(off, on), "expand abbreviations off: another reading (%d frames vs %d on)", off.n, on.n);
+        CHECK(same_pcm(on, first), "abbreviation dictionary on: the engine's own output, byte for byte (%d frames)", on.n);
+        CHECK(off.n > 0 && !same_pcm(off, on), "abbreviation dictionary off: another reading (%d frames vs %d on)", off.n, on.n);
         v = ev_voice_open(1);
         a = say(v, s, vp, 0, &rc);
         strncpy(p_on, phonemes(v, "sec 3"), sizeof p_on - 1); p_on[sizeof p_on - 1] = 0;
@@ -724,7 +724,7 @@ int main(void)
         CHECK(strstr(p_on, "SXn") && !strstr(p_off, "SXn"), "sec 3: \"section\" with abbreviations,%s without", p_off);
         CHECK(strstr(i_on, "CXz") && !strstr(i_off, "CXz"), "5 in. wide: \"inches\" with abbreviations,%s without", i_off);
         CHECK(same_pcm(a, on) && same_pcm(b, off) && same_pcm(c, on),
-              "expand abbreviations on a handle in use: off heard on its next utterance (%d frames), on again after it (%d)",
+              "abbreviation dictionary on a handle in use: off heard on its next utterance (%d frames), on again after it (%d)",
               b.n, c.n);
         ev_voice_close(v);
         if (dir) {
@@ -774,7 +774,7 @@ int main(void)
         ev_set_text_prepass(1);
         CHECK(same_pcm(gb_cal, gb_raw), "calories: British English untouched (%d frames)", gb_cal.n);
         /* Uber Eats' "0 Cal." with the label going on after it: the engine's abbreviation rule says "California"
-           ([.2kAl.0X.1fcr.0nyx]) without our rule, and "calories" with it, whichever way Expand abbreviations is */
+           ([.2kAl.0X.1fcr.0nyx]) without our rule, and "calories" with it, whichever way Abbreviation dictionary is */
         {
             const char *uber = "Pickles, $0.00, 0 Cal., Add";
             char folded[256], raw[1024], ours[1024], ours_off[1024], la[1024];

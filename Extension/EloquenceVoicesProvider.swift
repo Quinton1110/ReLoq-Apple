@@ -316,7 +316,7 @@ public final class EloquenceVoicesProvider: AVSpeechSynthesisProviderAudioUnit {
     }
 
     /// The settings that change where the engine pauses and how it phrases, as the status line gives them:
-    /// "pp1 pm=never vop=normal ab1" (Phrase prediction, Shorten pauses, VoiceOver pauses, Expand abbreviations).
+    /// "pp1 pm=never vop=normal ab1" (Phrase prediction, Shorten pauses, VoiceOver pauses, Abbreviation dictionary).
     static func switchSummary(_ store: VoiceSettingsStore = .shared) -> String {
         "pp\(store.phrasePredictionEnabled ? 1 : 0) pm=\(store.shortenPauses.rawValue) vop=\(store.voiceOverPauses.rawValue)"
             + " ab\(store.abbreviationsEnabled ? 1 : 0)"

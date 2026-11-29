@@ -129,7 +129,7 @@ enum PronunciationDictionary {
     /// whenever there are any (whatever the switch says - they are the user's own list), and the
     /// language's community files when the switch is on and the installed release has them. Cheap to call
     /// before every request (the bridge acts only on a change, and re-reads a user file only when it
-    /// changed). Also hands the bridge the "Enable backquote voice tags", "Phrase prediction" and "Expand abbreviations" switches, the tone
+    /// changed). Also hands the bridge the "Enable backquote voice tags", "Phrase prediction" and "Abbreviation dictionary" switches, the tone
     /// controls (equalizer, treble, Mellow) and "Shorten pauses", and - given the request's
     /// text - applies a Listen marker the dictionary editor left (ListenMarker below). Returns whether a
     /// COMMUNITY dictionary is configured for the language (US English for nil).
@@ -229,7 +229,7 @@ extension VoiceSettingsStore {
         set { groupDefaults.set(newValue, forKey: DictKey.phrasePrediction) }
     }
 
-    /// "Expand abbreviations" - ON by default (the engine's own default; unset = on), ev_bridge.h. Off reads
+    /// "Abbreviation dictionary" - ON by default (the engine's own default; unset = on), ev_bridge.h. Off reads
     /// abbreviations as written ("sec 3", "in."), and the dictionaries' abbreviation entries are not used either.
     var abbreviationsEnabled: Bool {
         get { groupDefaults.object(forKey: DictKey.abbreviations) as? Bool ?? true }

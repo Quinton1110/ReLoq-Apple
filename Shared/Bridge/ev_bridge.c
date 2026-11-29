@@ -1297,7 +1297,7 @@ static volatile int ev_pause_mode_on = 0;
 void ev_set_pause_mode(int mode) { ev_pause_mode_on = mode < 0 ? 0 : mode > 2 ? 2 : mode; }
 int ev_pause_mode(void) { return ev_pause_mode_on; }
 
-/* "Expand abbreviations" (ev_bridge.h): on by default, the engine's own default; eciDictionary 0 on, 1 off. */
+/* "Abbreviation dictionary" (ev_bridge.h): on by default, the engine's own default; eciDictionary 0 on, 1 off. */
 static volatile int ev_abbreviations_on = 1;
 void ev_set_abbreviations(int on) { ev_abbreviations_on = on ? 1 : 0; }
 int ev_abbreviations(void) { return ev_abbreviations_on; }
@@ -1696,7 +1696,7 @@ int ev_voice_speak(ev_voice *v, const char *text, const ev_request *req, ev_pcm_
             v->pause_mode = want;
         }
     }
-    /* "Expand abbreviations", the same way: eciDictionary 0 (the engine's default, so nothing is set) or 1. */
+    /* "Abbreviation dictionary", the same way: eciDictionary 0 (the engine's default, so nothing is set) or 1. */
     {
         int want = ev_abbreviations_on ? 0 : 1;
         if (want != v->abbr_off) {

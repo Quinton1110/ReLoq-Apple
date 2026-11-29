@@ -232,7 +232,7 @@ struct ContentView: View {
                     Toggle("Phrase prediction", isOn: Binding(
                         get: { phrasePrediction },
                         set: { on in phrasePrediction = on; store.phrasePredictionEnabled = on }))
-                    Toggle("Expand abbreviations", isOn: Binding(
+                    Toggle("Abbreviation dictionary", isOn: Binding(
                         get: { abbreviations },
                         set: { on in abbreviations = on; store.abbreviationsEnabled = on }))
                 }
