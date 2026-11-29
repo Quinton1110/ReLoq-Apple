@@ -911,8 +911,15 @@ static int ev_lang_takes_utf8(int32_t lang)
    labels and menus write calories that way: "0 Cal" read as "0 Cal" (Quinton, 2026-11-26). So:
      "0 Cal" "120 cal" "1,200 Cal." "2.5 cal" "0Cal"  -> "0 calories" ... ("1 Cal" -> "1 calorie"),
      "100-Cal pack"                                    -> "100-calorie pack" (the adjective),
-   and left alone: a bare "Cal" ("Cal Ripken", "go Cal!"), "CAL", "Calc" / "Cals" / "Cal's" (not the word),
-   "B12 cal" (the number is part of a word) and ".50 cal" (a calibre: the number starts with its point).
+   and "Cal." the way Uber Eats writes it ("$0.00, 0 Cal." on every item and option, "$6.80, 430 - 530 Cal.") loses
+   its full stop where the sentence goes on: the engine's own abbreviation rule makes "Cal." followed by a comma or a
+   lower-case word "California" ("0 Cal., Add" - Quinton heard it on a pickle's 0 calories, 2026-11-26), and a
+   full stop kept there would be a false sentence end ("120 calories. per serving") or, before a comma, the
+   pre-pass's "!". So the stop goes before , ; : ) ] } " ' or a lower-case letter, and stays at the end of the text
+   or before anything else ("590 Cal. Popular" -> "590 calories. Popular").
+   Left alone: a bare "Cal" ("Cal Ripken", "go Cal!"), "CAL", "Calc" / "Cals" / "Cal's" (not the word),
+   "B12 cal" (the number is part of a word), ".50 cal" (a calibre: the number starts with its point), and "Cal." with
+   no number before it ("Los Angeles, Cal., ...": the engine's California, as it was).
    The number is digits with "," or "." between them, standing on its own: at the start or after anything but a
    letter, a digit or a point. Between it and the word: one space, a no-break space, a hyphen, or nothing. Works
    on the Windows-1252 bytes, whose letters above ASCII count as letters (so "0 Calé" is not the word), while
@@ -960,7 +967,12 @@ static char *ev_calories(const char *in)
         memcpy(out + o, hyphen || one ? "calorie" : "calories", hyphen || one ? 7 : 8);
         o += hyphen || one ? 7 : 8;
         from = w + 3;
-        i = w + 2;
+        if (w + 3 < n && in[w + 3] == '.') {                                    /* "Cal." - the stop is the abbreviation's */
+            size_t k = w + 4;
+            while (k < n && (in[k] == ' ' || (unsigned char)in[k] == 0xA0)) k++;
+            if (k < n && (strchr(",;:)]}\"'", in[k]) || (in[k] >= 'a' && in[k] <= 'z'))) from = w + 4;
+        }
+        i = from - 1;
     }
     if (from == 0) { free(out); return NULL; }
     memcpy(out + o, in + from, n - from); o += n - from;

@@ -417,6 +417,17 @@ int main(int argc, char **argv)
         { "3 Cal's", "3 Cal's" },                       { "B12 cal", "B12 cal" },
         { "a .50 cal rifle", "a .50 cal rifle" },       { "the local 5", "the local 5" },
         { "5 Cal\xc3\xa9", "5 Cal\xe9" },
+        /* Uber Eats writes "Cal." (accessibilityText "$0.00, 0 Cal.", text "$0.00 \u2022 0 Cal.", ranges "430 - 530 Cal."):
+           the stop goes where the sentence goes on, so neither "California" nor a false sentence end is left */
+        { "Pickles, $0.00, 0 Cal.", "Pickles, $0.00, 0 calories." },
+        { "Pickles, $0.00, 0 Cal., Add", "Pickles, $0.00, 0 calories, Add" },
+        { "$0.00 \xe2\x80\xa2 0 Cal.", "$0.00   0 calories." },
+        { "$6.80, 430 - 530 Cal.", "$6.80, 430 - 530 calories." },
+        { "$6.80, 430 - 530 Cal., 2 sides", "$6.80, 430 - 530 calories, 2 sides" },
+        { "It has 120 Cal. per serving", "It has 120 calories per serving" },
+        { "Big Mac, $8.00, 590 Cal. Popular", "Big Mac, $8.00, 590 calories. Popular" },
+        { "(0 Cal.)", "(0 calories)" },                 { "0 Cal.; 5 g fat", "0 calories; 5 g fat" },
+        { "Los Angeles, Cal., is big", "Los Angeles, Cal., is big" },   { "Cal.", "Cal." },
       };
       char got[256]; int k, bad = 0;
       for (k = 0; k < (int)(sizeof K / sizeof K[0]); k++) {

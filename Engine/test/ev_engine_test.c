@@ -768,6 +768,30 @@ int main(void)
         v = ev_voice_open_lang(1, EV_LANG_ENGB); gb_raw = say(v, "0 Cal", vp, 0, &rc); ev_voice_close(v);
         ev_set_text_prepass(1);
         CHECK(same_pcm(gb_cal, gb_raw), "calories: British English untouched (%d frames)", gb_cal.n);
+        /* Uber Eats' "0 Cal." with the label going on after it: the engine's abbreviation rule says "California"
+           ([.2kAl.0X.1fcr.0nyx]) without our rule, and "calories" with it, whichever way Expand abbreviations is */
+        {
+            const char *uber = "Pickles, $0.00, 0 Cal., Add";
+            char folded[256], raw[1024], ours[1024], ours_off[1024], la[1024];
+            ev_voice *u;
+            buf_t a2, b2;
+            ev_text_fold(uber, folded, sizeof folded);
+            u = ev_voice_open(1);
+            strncpy(raw, phonemes(u, uber), sizeof raw - 1); raw[sizeof raw - 1] = 0;       /* the text as it was */
+            strncpy(ours, phonemes(u, folded), sizeof ours - 1); ours[sizeof ours - 1] = 0;
+            ev_set_abbreviations(0); { buf_t t = say(u, "x", vp, 0, &rc); free(t.pcm); }
+            strncpy(ours_off, phonemes(u, folded), sizeof ours_off - 1); ours_off[sizeof ours_off - 1] = 0;
+            ev_set_abbreviations(1); { buf_t t = say(u, "x", vp, 0, &rc); free(t.pcm); }
+            strncpy(la, phonemes(u, "Los Angeles, Cal., is big"), sizeof la - 1); la[sizeof la - 1] = 0;
+            ev_voice_close(u);
+            CHECK(strstr(raw, "fcr.0nyx") && !strstr(ours, "fcr.0nyx") && strstr(ours, "lx.0riz") && !strstr(ours_off, "fcr.0nyx"),
+                  "calories: \"%s\" was California (%s), now calories with abbreviations on and off", uber, raw);
+            CHECK(strstr(la, "fcr.0nyx") != NULL, "calories: \"Cal.\" with no number keeps the engine's reading (%s)", la);
+            u = ev_voice_open(1); a2 = say(u, uber, vp, 0, &rc); ev_voice_close(u);
+            u = ev_voice_open(1); b2 = say(u, "Pickles, $0.00, 0 calories, Add", vp, 0, &rc); ev_voice_close(u);
+            CHECK(same_pcm(a2, b2), "calories: \"%s\" is spoken as \"Pickles, $0.00, 0 calories, Add\" (%d frames)", uber, a2.n);
+            free(a2.pcm); free(b2.pcm);
+        }
         free(cal.pcm); free(calories.pcm); free(one.pcm); free(calorie.pcm); free(bare.pcm); free(bare_raw.pcm);
         free(gb_cal.pcm); free(gb_raw.pcm);
     }
