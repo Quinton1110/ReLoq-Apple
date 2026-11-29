@@ -427,7 +427,7 @@ int main(int argc, char **argv)
         { "It has 120 Cal. per serving", "It has 120 calories per serving" },
         { "Big Mac, $8.00, 590 Cal. Popular", "Big Mac, $8.00, 590 calories. Popular" },
         { "(0 Cal.)", "(0 calories)" },                 { "0 Cal.; 5 g fat", "0 calories; 5 g fat" },
-        { "Los Angeles, Cal., is big", "Los Angeles, Cal., is big" },   { "Cal.", "Cal." },
+        { "Los Angeles, Cal., is big", "Los Angeles, California, is big" },   { "Cal.", "Cal." },
       };
       char got[256]; int k, bad = 0;
       for (k = 0; k < (int)(sizeof K / sizeof K[0]); k++) {
@@ -441,7 +441,70 @@ int main(int argc, char **argv)
       ev_set_text_prepass(0); ev_text_fold("0 Cal", got, sizeof got); ev_set_text_prepass(1);
       CHECK(strcmp(got, "0 Cal") == 0, "calories: the pre-pass switch turns it off too: \"%s\"", got); }
 
-    /* "Expand abbreviations": on by default (the engine's own), the switch reads back */
+    /* Places and abbreviations (ev_places, ours, after calories): postal codes and "Cal." are places only in an
+       address; elsewhere the codes the engine would turn into names are spelled and "Cal." keeps a stop only where a
+       sentence can end; the rest of the corpus Quinton's 2026-11-29 request named, as the rule writes it */
+    { static const struct { const char *in, *out; } A[] = {
+        /* the misreadings */
+        { "WI-FI", "WiFi" },                            { "connect to WI-FI now", "connect to WiFi now" },
+        { "insert a microSD card", "insert a micro SD card" },   { "MICROSD", "MICRO SD" },
+        { "the rule turns Cal. into California", "the rule turns Cal into California" },
+        { "Cal. into", "Cal into" },                    { "Cal., then", "Cal, then" },
+        { "in. of rain", "in of rain" },                { "living in. LOL", "living in.  LOL" },
+        { "living in. lol", "living in lol" },          { "CO2 levels", "C O 2 levels" },
+        { "TX", "T X" },                                { "I live in TX now", "I live in T X now" },
+        { "MT", "M T" }, { "ND", "N D" }, { "SC", "S C" }, { "WA", "W A" }, { "IL", "I L" }, { "UT", "U T" },
+        { "FL", "F L" }, { "GA release", "G A release" },
+        { "a song ft. Drake", "a song featuring Drake" },        { "a song feat. Drake", "a song featuring Drake" },
+        { "Ft. Worth", "Fort Worth" },                  { "approx. 4", "approximately 4" },
+        { "approx. Then", "approximately. Then" },
+        /* addresses: the state's name, the ZIP digit by digit */
+        { "Sioux City, IA 51101", "Sioux City, Iowa 5 1 1 0 1" },
+        { "Portland, OR 97201", "Portland, Oregon 9 7 2 0 1" },
+        { "Portland, OR 97201-1234", "Portland, Oregon 9 7 2 0 1, 1 2 3 4" },
+        { "Boston, MA 02108", "Boston, Massachusetts 0 2 1 0 8" },
+        { "Baltimore, MD 21201", "Baltimore, Maryland 2 1 2 0 1" },
+        { "Tulsa, OK 74103", "Tulsa, Oklahoma 7 4 1 0 3" },
+        { "Indianapolis, IN 46204", "Indianapolis, Indiana 4 6 2 0 4" },
+        { "Seattle, WA", "Seattle, Washington" },       { "Seattle, WA.", "Seattle, Washington." },
+        { "Dallas, TX, then home", "Dallas, Texas, then home" },
+        { "Los Angeles, Cal.", "Los Angeles, California." },
+        { "Los Angeles, Cal. 90001", "Los Angeles, California 9 0 0 0 1" },
+        { "St. Paul, MN", "St. Paul, Minnesota" },
+        /* left as they were: the engine already reads them right, or they are not places */
+        { "the SD card is full", "the SD card is full" },        { "the CA DMV", "the CA DMV" },
+        { "Wi-Fi", "Wi-Fi" }, { "WiFi", "WiFi" }, { "Wi Fi", "Wi Fi" }, { "wi-fi", "wi-fi" },
+        { "2 in. of rain", "2 in. of rain" },           { "sec 3", "sec 3" },     { "wait 3 sec", "wait 3 sec" },
+        { "Give me a sec, checking", "Give me a sec, checking" },
+        { "Dr. Smith", "Dr. Smith" }, { "St. Louis", "St. Louis" }, { "Main St.", "Main St." },
+        { "Jan. 5", "Jan. 5" }, { "Lakers vs. Celtics", "Lakers vs. Celtics" }, { "Mr. Lee", "Mr. Lee" },
+        { "Mrs. Jones", "Mrs. Jones" }, { "5 ft. tall", "5 ft. tall" }, { "a 3 lb. bag", "a 3 lb. bag" },
+        { "4 oz.", "4 oz." },                           { "a Calif. law", "a Calif. law" },
+        { "this OR that", "this OR that" }, { "OR", "OR" }, { "IN", "IN" }, { "ME", "ME" }, { "SIGN IN", "SIGN IN" },
+        { "OK", "OK" }, { "Thanks, OK", "Thanks, OK" }, { "Tulsa, OK", "Tulsa, OK" }, { "HI there", "HI there" },
+        { "OH", "OH" }, { "PA system", "PA system" }, { "MA degree", "MA degree" }, { "NY Times", "NY Times" },
+        { "NY", "NY" }, { "DC power", "DC power" }, { "Washington, DC 20500", "Washington, DC 20500" },
+        { "go to the NE corner", "go to the NE corner" }, { "AL", "AL" }, { "ID card", "ID card" }, { "MD", "MD" },
+        { "MO", "MO" }, { "NE", "NE" }, { "VA", "VA" }, { "IA", "IA" }, { "LA", "LA" }, { "CA", "CA" },
+        { "Jane Smith, MD", "Jane Smith, MD" },         { "Tom Lee, PA.", "Tom Lee, PA." },
+        { "Boston, MA", "Boston, MA" },                 { "your Apple ID, then", "your Apple ID, then" },
+        { "ID.me", "ID.me" }, { "WA_OWNER_PN", "WA_OWNER_PN" }, { "Member_ID.", "Member_ID." },
+        { "TX-based", "TX-based" },                     { "I went to Cal. It was great", "I went to Cal. It was great" },
+        { "living in. Then we left", "living in.  Then we left" },
+      };
+      char got[256]; int k, bad = 0;
+      for (k = 0; k < (int)(sizeof A / sizeof A[0]); k++) {
+          ev_text_fold(A[k].in, got, sizeof got);
+          if (strcmp(got, A[k].out) != 0) { bad++; printf("     places \"%s\" -> \"%s\" (want \"%s\")\n", A[k].in, got, A[k].out); }
+      }
+      CHECK(bad == 0, "places and abbreviations: %d of %d as the rule writes them",
+            (int)(sizeof A / sizeof A[0]) - bad, (int)(sizeof A / sizeof A[0]));
+      ev_text_fold_lang("I live in TX now", EV_LANG_ENGB, got, sizeof got);
+      CHECK(strcmp(got, "I live in TX now") == 0, "places: US English only (British English \"%s\")", got);
+      ev_set_text_prepass(0); ev_text_fold("Sioux City, IA 51101", got, sizeof got); ev_set_text_prepass(1);
+      CHECK(strcmp(got, "Sioux City, IA 51101") == 0, "places: the pre-pass switch turns it off too: \"%s\"", got); }
+
+    /* "Abbreviation dictionary": on by default (the engine's own), the switch reads back */
     { int was = ev_abbreviations();
       ev_set_abbreviations(0);
       int off = ev_abbreviations();

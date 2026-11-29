@@ -980,15 +980,284 @@ static char *ev_calories(const char *in)
     return out;
 }
 
+/* ReLoq Apple's own abbreviation rule for US English (2026-11-29), after calories and before openEVV's pre-pass.
+   ReLoq C's built-in abbreviation rules (not the community dictionary, not the pre-pass: each case below reads the
+   same with no dictionary loaded and goes away only with the abbreviation dictionary off) read place abbreviations
+   wherever they stand, so "WI-FI" was "Wisconsin fi", a bare "TX" "Texas", "Cal. into" "California into", and
+   addresses only sometimes ("Sioux City, IA 51101" was "I A fifty-one thousand..."). Quinton, 2026-11-29: "Could it
+   just be made smarter?". Here a place abbreviation is a place only in an ADDRESS:
+     - a two-letter postal code (the 50 states and PR) after "City," and at the end of the text, a line or a clause
+       (. , ; : ) ! ?), or before a ZIP code (5 digits, optionally -4) with or without the comma: written out as the
+       state's name, and the ZIP read digit by digit ("Sioux City, IA 51101" -> "Sioux City, Iowa 5 1 1 0 1");
+       the six that are also words (HI IN ME OH OK OR) only before a ZIP ("Tulsa, OK" stays "okay");
+     - "Cal." after "City," at the end or before a ZIP -> "California".
+   Anywhere else the 23 codes the engine itself turns into names are spelled ("TX" -> "T X", "WA" -> "W A"; "CO2" ->
+   "C O 2"), every other code is left exactly as it was (the engine reads it as letters or a word already), and
+   "Cal." keeps its full stop only where a sentence can end (before a capital, at the end), so neither "California"
+   nor a false full stop is left ("turns Cal. into" -> "turns Cal into"). MD, PA, MA and MS, which are also
+   credentials or degrees after a name, count as an address only before a ZIP, like the six word-like codes. Kept as
+   the engine reads them: NY (New York), NE (northeast), DC (letters), "Calif." (only ever California).
+   Also: "WI-FI" -> "WiFi"; "microSD" / "miniSD" -> "micro SD"; "in." with no number before it is the word "in", its
+   stop dropped where the sentence goes on and kept as a sentence end (two spaces after it, which ReLoq reads as a
+   sentence end rather than "inches") before anything else ("living in. LOL"); "ft." / "feat." with no number before
+   and a capitalised word after -> "featuring", "Ft." before a capitalised word -> "Fort" ("Ft. Worth"); "approx." ->
+   "approximately". Untouched: Dr., St. (the engine picks saint or street), Mr., Mrs., Jan., vs., and units after a
+   number (5 ft., 3 lb., 4 oz., 2 in., 3 sec, sec 3). Returns a new string, or NULL when nothing changed. */
+typedef struct { char *p; size_t n, cap; } ev_sbuf;
+
+static int ev_sb_put(ev_sbuf *b, const char *s, size_t k)
+{
+    if (b->n + k + 1 > b->cap) {
+        size_t c = (b->n + k + 1) * 2;
+        char *q = (char *)realloc(b->p, c);
+        if (!q) return 0;
+        b->p = q; b->cap = c;
+    }
+    memcpy(b->p + b->n, s, k);
+    b->n += k;
+    b->p[b->n] = 0;
+    return 1;
+}
+
+static const struct { char code[3]; const char *name; } ev_states[] = {
+    {"AL","Alabama"},{"AK","Alaska"},{"AZ","Arizona"},{"AR","Arkansas"},{"CA","California"},{"CO","Colorado"},
+    {"CT","Connecticut"},{"DE","Delaware"},{"FL","Florida"},{"GA","Georgia"},{"HI","Hawaii"},{"ID","Idaho"},
+    {"IL","Illinois"},{"IN","Indiana"},{"IA","Iowa"},{"KS","Kansas"},{"KY","Kentucky"},{"LA","Louisiana"},
+    {"ME","Maine"},{"MD","Maryland"},{"MA","Massachusetts"},{"MI","Michigan"},{"MN","Minnesota"},
+    {"MS","Mississippi"},{"MO","Missouri"},{"MT","Montana"},{"NE","Nebraska"},{"NV","Nevada"},
+    {"NH","New Hampshire"},{"NJ","New Jersey"},{"NM","New Mexico"},{"NY","New York"},{"NC","North Carolina"},
+    {"ND","North Dakota"},{"OH","Ohio"},{"OK","Oklahoma"},{"OR","Oregon"},{"PA","Pennsylvania"},
+    {"RI","Rhode Island"},{"SC","South Carolina"},{"SD","South Dakota"},{"TN","Tennessee"},{"TX","Texas"},
+    {"UT","Utah"},{"VT","Vermont"},{"VA","Virginia"},{"WA","Washington"},{"WV","West Virginia"},
+    {"WI","Wisconsin"},{"WY","Wyoming"},{"PR","Puerto Rico"},
+};
+
+static const char *ev_state_name(const char *s)
+{
+    size_t i;
+    for (i = 0; i < sizeof ev_states / sizeof ev_states[0]; i++)
+        if (s[0] == ev_states[i].code[0] && s[1] == ev_states[i].code[1]) return ev_states[i].name;
+    return NULL;
+}
+
+/* The postal codes an address needs a ZIP for: the six that are also English words, and four that are also
+   credentials or degrees after a name ("Jane Smith, MD", "Tom Lee, PA", "BA, MA", "MS"). */
+static int ev_state_is_word(const char *s)
+{
+    static const char *w[] = { "HI", "IN", "ME", "OH", "OK", "OR", "MD", "PA", "MA", "MS" };
+    size_t i;
+    for (i = 0; i < sizeof w / sizeof w[0]; i++) if (s[0] == w[i][0] && s[1] == w[i][1]) return 1;
+    return 0;
+}
+
+/* The postal codes ReLoq C reads as the state's name wherever they stand (measured on 2.0, alone, mid-sentence and
+   before a noun: "TX card" is "Texas card"). Outside an address these are spelled; every other code it already reads
+   as letters or as a word, so those are left exactly as they were (spelling "ID" as "I D" would change its sound).
+   NY is not here on purpose: "NY Times" is the New York Times. */
+static int ev_state_spelled(const char *s)
+{
+    static const char *w[] = { "AR", "AZ", "FL", "GA", "IL", "KS", "KY", "MN", "MT", "NC", "ND", "NH", "NJ", "NM",
+                               "RI", "SC", "TN", "TX", "UT", "WA", "WI", "WV", "WY" };
+    size_t i;
+    for (i = 0; i < sizeof w / sizeof w[0]; i++) if (s[0] == w[i][0] && s[1] == w[i][1]) return 1;
+    return 0;
+}
+
+static int ev_pl_space(unsigned char c) { return c == ' ' || c == 0xA0 || c == '\t'; }
+static int ev_pl_alnum(unsigned char c) { return ev_cal_letter(c) || ev_cal_digit(c); }
+static int ev_pl_upper(unsigned char c) { return c >= 'A' && c <= 'Z'; }
+static int ev_pl_lower(unsigned char c) { return c >= 'a' && c <= 'z'; }
+
+/* "City," just before t[s] (spaces skipped): a comma after a word that begins with a capital. */
+static int ev_pl_city_before(const char *t, size_t s)
+{
+    size_t k = s;
+    while (k > 0 && ev_pl_space((unsigned char)t[k - 1])) k--;
+    if (k == 0 || t[k - 1] != ',') return 0;
+    k--;
+    while (k > 0 && ev_pl_space((unsigned char)t[k - 1])) k--;
+    if (k == 0 || !ev_cal_letter((unsigned char)t[k - 1])) return 0;
+    while (k > 0 && (ev_cal_letter((unsigned char)t[k - 1]) || t[k - 1] == '.' || t[k - 1] == '\'' || t[k - 1] == '-')) k--;
+    return ev_pl_upper((unsigned char)t[k]);
+}
+
+/* A ZIP code after t[e] (at least one space first): its digits [*zs, *ze), ZIP+4 included. */
+static int ev_pl_zip_after(const char *t, size_t n, size_t e, size_t *zs, size_t *ze)
+{
+    size_t k = e, d;
+    if (k >= n || !ev_pl_space((unsigned char)t[k])) return 0;
+    while (k < n && ev_pl_space((unsigned char)t[k])) k++;
+    for (d = 0; d < 5; d++) if (k + d >= n || !ev_cal_digit((unsigned char)t[k + d])) return 0;
+    if (k + 5 < n && ev_pl_alnum((unsigned char)t[k + 5])) return 0;
+    *zs = k;
+    *ze = k + 5;
+    if (k + 10 <= n && t[k + 5] == '-') {
+        for (d = 6; d < 10; d++) if (!ev_cal_digit((unsigned char)t[k + d])) return 1;
+        if (k + 10 == n || !ev_pl_alnum((unsigned char)t[k + 10])) *ze = k + 10;
+    }
+    return 1;
+}
+
+/* Where an address line can end after t[e]: the end of the text or a line, or a clause mark. */
+static int ev_pl_end_after(const char *t, size_t n, size_t e)
+{
+    size_t k = e;
+    while (k < n && ev_pl_space((unsigned char)t[k])) k++;
+    return k == n || strchr("\r\n.,;:)!?", t[k]) != NULL;
+}
+
+/* The first character after t[k] that is not a space (0 at the end). */
+static unsigned char ev_pl_next(const char *t, size_t n, size_t k)
+{
+    while (k < n && ev_pl_space((unsigned char)t[k])) k++;
+    return k < n ? (unsigned char)t[k] : 0;
+}
+
+/* The sentence goes on after an abbreviation's stop: a lower-case word or a mark that cannot start a sentence. */
+static int ev_pl_continues(unsigned char c) { return c && (ev_pl_lower(c) || strchr(",;:)]}\"'", (char)c)); }
+
+/* A number ends just before t[s] (spaces skipped): "5 in.", "3-4 in." */
+static int ev_pl_number_before(const char *t, size_t s)
+{
+    size_t k = s;
+    while (k > 0 && ev_pl_space((unsigned char)t[k - 1])) k--;
+    return k > 0 && ev_cal_digit((unsigned char)t[k - 1]);
+}
+
+static int ev_pl_word_is(const char *t, size_t s, size_t e, const char *w)
+{
+    size_t k = strlen(w);
+    return e - s == k && memcmp(t + s, w, k) == 0;
+}
+
+static int ev_pl_zip(ev_sbuf *o, const char *t, size_t zs, size_t ze)       /* "51101" -> "5 1 1 0 1" */
+{
+    size_t k;
+    int ok = 1, first = 1;
+    for (k = zs; k < ze && ok; k++) {
+        if (t[k] == '-') { ok = ev_sb_put(o, ",", 1); continue; }   /* ZIP+4: a short pause before the four */
+        if (!first) ok = ev_sb_put(o, " ", 1);
+        if (ok) ok = ev_sb_put(o, t + k, 1);
+        first = 0;
+    }
+    return ok;
+}
+
+static char *ev_places(const char *t)
+{
+    size_t n = strlen(t), i = 0, zs, ze;
+    ev_sbuf o = { NULL, 0, 0 };
+    int changed = 0, ok = 1;
+    if (!ev_sb_put(&o, "", 0)) return NULL;
+    while (i < n && ok) {
+        size_t s = i, e = i;
+        if (!ev_pl_alnum((unsigned char)t[i]) || (i > 0 && ev_pl_alnum((unsigned char)t[i - 1]))) {
+            ok = ev_sb_put(&o, t + i, 1); i++; continue;
+        }
+        while (e < n && ev_pl_alnum((unsigned char)t[e])) e++;           /* the word t[s, e) */
+        /* WI-FI (capital WI): the engine's Wisconsin; any other spelling of Wi-Fi it already reads as Wi-Fi */
+        if (e - s == 2 && t[s] == 'W' && t[s + 1] == 'I' && e + 3 <= n && t[e] == '-'
+            && (t[e + 1] == 'F' || t[e + 1] == 'f') && (t[e + 2] == 'I' || t[e + 2] == 'i')
+            && (e + 3 == n || !ev_pl_alnum((unsigned char)t[e + 3]))) {
+            ok = ev_sb_put(&o, "WiFi", 4); i = e + 3; changed = 1; continue;
+        }
+        /* microSD, miniSD, microSDXC: the prefix as its own word, so SD is spelled */
+        if ((e - s >= 7 && strncasecmp(t + s, "micro", 5) == 0 && t[s + 5] == 'S' && t[s + 6] == 'D')
+            || (e - s >= 6 && strncasecmp(t + s, "mini", 4) == 0 && t[s + 4] == 'S' && t[s + 5] == 'D')) {
+            size_t p = t[s + 2] == 'c' || t[s + 2] == 'C' ? 5 : 4;      /* micro / mini */
+            ok = ev_sb_put(&o, t + s, p) && ev_sb_put(&o, " ", 1) && ev_sb_put(&o, t + s + p, e - s - p);
+            i = e; changed = 1; continue;
+        }
+        /* a postal code glued to digits (CO2, the engine's "co two"): spelled */
+        if (e - s >= 3 && ev_pl_upper((unsigned char)t[s]) && ev_pl_upper((unsigned char)t[s + 1])
+            && (ev_state_spelled(t + s) || (t[s] == 'C' && t[s + 1] == 'O'))) {
+            size_t k = s + 2;
+            while (k < e && ev_cal_digit((unsigned char)t[k])) k++;
+            if (k == e) {
+                char sp[4] = { t[s], ' ', t[s + 1], ' ' };
+                ok = ev_sb_put(&o, sp, 4) && ev_sb_put(&o, t + s + 2, e - s - 2);
+                i = e; changed = 1; continue;
+            }
+        }
+        /* a two-letter postal code - not inside an identifier, a domain or a path (WA_OWNER, Member_ID, ID.me, a/CA) */
+        if (e - s == 2 && ev_pl_upper((unsigned char)t[s]) && ev_pl_upper((unsigned char)t[s + 1]) && ev_state_name(t + s)
+            && !(s > 0 && strchr("-_@/.\\", t[s - 1]))
+            && !(e < n && strchr("-_@/", t[e]) && e + 1 < n && ev_pl_alnum((unsigned char)t[e + 1]))
+            && !(e < n && t[e] == '.' && e + 1 < n && ev_pl_alnum((unsigned char)t[e + 1]))) {
+            const char *name = ev_state_name(t + s);
+            int word = ev_state_is_word(t + s);
+            int zip = ev_pl_zip_after(t, n, e, &zs, &ze);
+            int addr = zip || (!word && ev_pl_city_before(t, s) && ev_pl_end_after(t, n, e));
+            if (addr) {
+                ok = ev_sb_put(&o, name, strlen(name));
+                if (ok && zip) { ok = ev_sb_put(&o, " ", 1) && ev_pl_zip(&o, t, zs, ze); i = ze; }
+                else i = e;
+                changed = 1; continue;
+            }
+            if (ev_state_spelled(t + s)) {
+                char sp[3] = { t[s], ' ', t[s + 1] };
+                ok = ev_sb_put(&o, sp, 3); i = e; changed = 1; continue;
+            }
+            ok = ev_sb_put(&o, t + s, e - s); i = e; continue;
+        }
+        /* Cal. with no number before it (a number before it is calories, above) */
+        if (ev_pl_word_is(t, s, e, "Cal") && e < n && t[e] == '.') {
+            int zip = ev_pl_zip_after(t, n, e + 1, &zs, &ze);
+            if (ev_pl_city_before(t, s) && (zip || ev_pl_end_after(t, n, e + 1))) {
+                ok = ev_sb_put(&o, "California", 10);
+                if (ok && zip) { ok = ev_sb_put(&o, " ", 1) && ev_pl_zip(&o, t, zs, ze); i = ze; }
+                else if (ev_pl_continues(ev_pl_next(t, n, e + 1))) i = e + 1;   /* "Cal., is" - the stop is the abbreviation's */
+                else i = e;                                         /* "Los Angeles, Cal." keeps its sentence end */
+                changed = 1; continue;
+            }
+            if (ev_pl_continues(ev_pl_next(t, n, e + 1))) {
+                ok = ev_sb_put(&o, "Cal", 3); i = e + 1; changed = 1; continue;
+            }
+            ok = ev_sb_put(&o, t + s, e - s); i = e; continue;
+        }
+        /* in. that is not inches */
+        if (ev_pl_word_is(t, s, e, "in") && e < n && t[e] == '.' && !ev_pl_number_before(t, s)) {
+            unsigned char nx = ev_pl_next(t, n, e + 1);
+            if (ev_pl_continues(nx)) { ok = ev_sb_put(&o, "in", 2); i = e + 1; changed = 1; continue; }
+            if (nx) { ok = ev_sb_put(&o, "in. ", 4); i = e + 1; changed = 1; continue; }   /* a sentence end, not inches */
+            ok = ev_sb_put(&o, t + s, e - s); i = e; continue;
+        }
+        /* ft. / feat. before a name: featuring; Ft. before a name: Fort */
+        if ((ev_pl_word_is(t, s, e, "ft") || ev_pl_word_is(t, s, e, "feat") || ev_pl_word_is(t, s, e, "Ft"))
+            && !ev_pl_number_before(t, s)) {
+            size_t k = e < n && t[e] == '.' ? e + 1 : e;
+            if (k < n && ev_pl_space((unsigned char)t[k]) && ev_pl_upper(ev_pl_next(t, n, k))
+                && (t[s] == 'f' || k > e)) {
+                const char *w = t[s] == 'F' ? "Fort" : "featuring";
+                ok = ev_sb_put(&o, w, strlen(w)); i = k; changed = 1; continue;
+            }
+        }
+        /* approx. */
+        if (ev_pl_word_is(t, s, e, "approx") && e < n && t[e] == '.') {
+            unsigned char nx = ev_pl_next(t, n, e + 1);
+            int on = ev_pl_continues(nx) || ev_cal_digit(nx) || nx == '$';
+            ok = ev_sb_put(&o, on ? "approximately" : "approximately.", on ? 13 : 14);
+            i = e + 1; changed = 1; continue;
+        }
+        ok = ev_sb_put(&o, t + s, e - s);
+        i = e;
+    }
+    if (!ok || !changed) { free(o.p); return NULL; }
+    return o.p;
+}
+
 static char *ev_prepare_text(const char *utf8, int32_t lang)
 {
     char *b = ev_lang_takes_utf8(lang) ? ev_text_utf8_clean(utf8) : ev_text_to_bytes(utf8), *p;
     if (b && !ev_voice_tags_on)
         for (p = b; *p; p++) if (*p == '`') *p = ' ';
     /* US English only, as openevv: the mode is 0 (default reading) unless the text itself sets one with `ts,
-       which mk_rewrite follows token by token. Calories first (ours, above), so the pre-pass sees plain words. */
+       which mk_rewrite follows token by token. Ours first (calories, then the place and abbreviation rule, above),
+       so the pre-pass sees plain words. */
     if (b && lang == EV_LANG_ENUS && !ev_prepass_off) {
         char *r = ev_calories(b);
+        if (r) { free(b); b = r; }
+        r = ev_places(b);
         if (r) { free(b); b = r; }
         r = mk_prepass(b, 0);
         if (r) { free(b); b = r; }

@@ -73,6 +73,7 @@ Changes reach the voice the next time it speaks, except the sample rate (below).
 - Phrase prediction: pauses in long sentences that have no punctuation. Off by default, as in ReLoq C's NVDA add-on.
 - Expand abbreviations: on by default, as in ReLoq C itself. Off reads abbreviations as they are written, so "sec 3" is not "section 3" and "5 in. wide" is not "5 inches wide". Off also turns off the abbreviation entries of the pronunciation dictionary, and titles such as "Dr." and "Mr." are then spelled out.
 - Whichever way that is set, a number followed by "Cal" or "cal", as on a food label or in Uber Eats ("$0.00, 0 Cal."), reads as calories in US English: "0 Cal." is "0 calories", never "0 California". "Cal" on its own is left alone.
+- Place abbreviations in US English are places only in an address: "Sioux City, IA 51101" reads "Sioux City, Iowa" with the ZIP code digit by digit, and "Los Angeles, Cal." reads California, but elsewhere a state code is not a state ("WI-FI" is not "Wisconsin fi", "TX" is spelled, "Cal. into" is not California). "in." with no number before it is the word "in", "ft." before a name is "featuring", "Ft. Worth" is Fort Worth and "approx." is approximately. Titles, months, "vs." and units after a number read as before.
 - Enable backquote voice tags: lets text change the voice with Eloquence-style backquote tags, as NVDA's option does. Off by default.
 
 ## Observations

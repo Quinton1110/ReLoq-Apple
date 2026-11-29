@@ -801,6 +801,58 @@ int main(void)
         free(gb_cal.pcm); free(gb_raw.pcm);
     }
 
+    /* 13. places and abbreviations (ev_places) through the real engine, with no dictionary loaded: what each item
+       SAYS, by phonemes - a word "is said" when its own phonemes (stress marks aside) are in the item's. The
+       misreadings are gone, the expansions worth keeping stay, and no abbreviation's stop is left as a false full
+       stop. */
+    if (ev_engine_present()) {
+        static const struct { const char *text, *must, *mustnot; int stops; } P[] = {
+            { "connect to WI-FI now", NULL, "Wisconsin", 0 },     { "the rule turns Cal. into it", NULL, "California", 0 },
+            { "in. of rain", NULL, "inches", 0 },                 { "living in. LOL", NULL, "inches", 1 },
+            { "I live in TX now", NULL, "Texas", 0 },             { "the GA release", NULL, "Georgia", 0 },
+            { "the WA office", NULL, "Washington", 0 },           { "Jane Smith, MD", NULL, "Maryland", 0 },
+            { "Sioux City, IA 51101", "Iowa", NULL, 0 },          { "Boston, MA 02108", "Massachusetts", NULL, 0 },
+            { "Sacramento, CA 95814", "California", NULL, 0 },    { "Indianapolis, IN 46204", "Indiana", NULL, 0 },
+            { "Seattle, WA", "Washington", NULL, 0 },             { "Los Angeles, Cal.", "California", NULL, 0 },
+            { "2 in. of rain", "inches", NULL, 0 },               { "Dr. Smith is here", "doctor", NULL, 0 },
+            { "St. Louis", "saint", NULL, 0 },                    { "Main St.", "street", NULL, 0 },          
+            { "Jan. 5 at noon", "January", NULL, 0 },             { "Lakers vs. Celtics", "versus", NULL, 0 },
+            { "approx. 4", "approximately", NULL, 0 },            { "Ft. Worth", "fort", NULL, 0 },
+            { "a song ft. Drake", "featuring", NULL, 0 },         { "NY Times", "New York", NULL, 0 },
+            { "Mr. Lee is here", "mister", NULL, 0 },
+        };
+        ev_voice *v = ev_voice_open(1);
+        int k, bad = 0;
+        ev_dict_configure(NULL, NULL, NULL);
+        for (k = 0; k < (int)(sizeof P / sizeof P[0]); k++) {
+            char folded[512], said[8192], flat[8192], w[1024], wflat[1024];
+            const char *p;
+            int stops = 0, ok = 1;
+            size_t o;
+            ev_text_fold(P[k].text, folded, sizeof folded);
+            strncpy(said, phonemes(v, folded), sizeof said - 1); said[sizeof said - 1] = 0;
+            for (p = said, o = 0; *p && o + 1 < sizeof flat; p++)         /* the letters inside [ ], stress marks aside */
+                if (*p == '[') { for (p++; *p && *p != ']'; p++) if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || *p == '@' || *p == '&') flat[o++] = *p; if (!*p) break; }
+            flat[o] = 0;
+            for (p = said; (p = strstr(p, "].")) != NULL; p++) if (p[2]) stops++;   /* a sentence end inside the text */
+            if (strlen(said) > 2 && said[strlen(said) - 1] == '.' && said[strlen(said) - 2] == ']') stops--;   /* the last */
+            {
+                const char *word = P[k].must ? P[k].must : P[k].mustnot;
+                strncpy(w, phonemes(v, word), sizeof w - 1); w[sizeof w - 1] = 0;
+                for (p = w, o = 0; *p && o + 1 < sizeof wflat; p++)
+                    if (*p == '[') { for (p++; *p && *p != ']'; p++) if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || *p == '@' || *p == '&') wflat[o++] = *p; if (!*p) break; }
+                wflat[o] = 0;
+                if (P[k].must && !strstr(flat, wflat)) ok = 0;
+                if (P[k].mustnot && strstr(flat, wflat)) ok = 0;
+            }
+            if (stops > P[k].stops) ok = 0;
+            if (!ok) { bad++; printf("     places \"%s\" (as \"%s\"): %s\n", P[k].text, folded, said); }
+        }
+        ev_voice_close(v);
+        CHECK(bad == 0, "places and abbreviations in the real engine: %d of %d say what they should, with no false full stop",
+              (int)(sizeof P / sizeof P[0]) - bad, (int)(sizeof P / sizeof P[0]));
+    }
+
     printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures ? 1 : 0;
 }
