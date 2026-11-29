@@ -89,14 +89,14 @@ What we measured behind those (on an iPhone and on a Mac; the iPhone's output wa
 - VoiceOver makes one audio unit (the piece of the app that speaks for it) when it starts, and keeps it. The app does not change the rate of an audio unit that is in use, because speech made at another rate would play at the wrong speed. So a rate chosen later reaches VoiceOver only when VoiceOver restarts. A newly made speech synthesizer, such as the app's own preview, uses the new rate straight away. The equalizer and Mellow mode apply to the next thing said, VoiceOver included.
 - The Android comparison above is Code Factory's Eloquence, a different engine from ReLoq C. How ReLoq's own Android app sounds at 8 and 16 kHz has not been compared; it sets the rate through the same engine parameter as this app.
 
-## Engine fixes this app carries
+## Engine fixes for Apple platforms
 
-ReLoq C is used at release 1.4.1 with three fixes for Apple platforms (Engine/README.md has the details). The two that matter most:
+ReLoq C is used at release 2.0.0, straight from its own repository. Earlier releases of this app carried three fixes for Apple platforms on top of ReLoq C; ReLoq C 2.0 includes all three (Engine/README.md has the details). The two that matter most:
 
 - Silence after many interruptions, ported from openEVV. On Apple systems the engine never gave back the 4 MB of working memory it sets aside for each thread that speaks through it. A host that cut speech off from new threads used up the engine's memory after about 64 of them, and the voice stayed silent until it was restarted. Now that memory is freed when the thread ends.
 - A crash in setNonSequential on Apple arm64. One rule function takes a variable number of arguments but is called as if it had fixed ones. Apple's arm64 passes such arguments differently from Android and Linux, so the function read garbage: the iPhone crashed creating its first US English voice, and a build without link-time optimisation gave wrong or refused speech. On Apple arm64 it now takes fixed arguments. Other platforms are unchanged.
 
-The third is a Mac and iPhone version of a small piece of assembly that was written for Linux and Android only. All three are proposed to ReLoq C upstream. The build script for Apple platforms is in this repository (Engine/apple.mk).
+The third is a Mac and iPhone version of a small piece of assembly that was written for Linux and Android only. The build script for Apple platforms is in this repository (Engine/apple.mk).
 
 ## Building
 

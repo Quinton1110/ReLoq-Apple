@@ -2,8 +2,12 @@
 
 The speech engine is **ReLoq C** by Karl Eick (https://github.com/hozosch/Reloq-C, GPL-3.0-or-later). It is
 in this repository as a git submodule, `Engine/Reloq-C`, pinned to the exact commit the app is built
-with: ReLoq C release 1.4.1 (upstream commit 5d56224) with three fixes for Apple platforms on top. The build
-script for Apple platforms, `Engine/apple.mk`, is in this repository.
+with: ReLoq C release 2.0.0 (upstream commit 55072c0), straight from https://github.com/hozosch/Reloq-C. The
+build script for Apple platforms, `Engine/apple.mk`, is in this repository.
+
+Releases before 2.0 were built from a fork carrying three fixes for Apple platforms. ReLoq C 2.0.0 contains all
+three exactly as they were proposed upstream (the fork's last commit, 9768354, is a parent of ReLoq C's merge
+b0a9c73 and so an ancestor of the 2.0.0 tag), so the submodule now points at ReLoq C itself:
 
 | change | file in ReLoq C | what it fixes |
 |---|---|---|
@@ -11,9 +15,6 @@ script for Apple platforms, `Engine/apple.mk`, is in this repository.
 | Apple arm64 assembly | `vendor/openevv61/src/port/evv_land.c` | The arm64 landing pair was written for ELF only and did not assemble for iOS or macOS. A Mach-O variant: same registers and layout, x18 left alone (Apple's reserved platform register). |
 | setNonSequential | `vendor/openevv61/src/eci/bridge/eci_deltainit2.c` | A variadic rule primitive called through a fixed prototype. Apple's arm64 passes variable arguments on the stack, so it read garbage: a crash creating the first US English voice on an iPhone, and wrong or refused speech in a build without LTO. On Apple arm64 it now takes fixed arguments. Other platforms are unchanged. |
 
-All three are proposed to ReLoq C upstream as one pull request (branch `apple-fixes`). Until they are merged,
-the submodule points at that branch of a fork, https://github.com/Quinton1110/Reloq-C; once they are, it can
-point at https://github.com/hozosch/Reloq-C itself.
 
 ## Building it
 
@@ -32,7 +33,7 @@ result to where project.yml looks for it (both are build products and are not co
 | `Engine/reloq-include/` | `eci.h`, `reloq_eci.h`, and `reloq_build.h` (the ReLoq C commit and release) |
 
 `reloq_build.h` puts the ReLoq C commit into the engine line the app shows under "This build" (and the
-extension writes into its status file), for example `ReLoq C 1.4.1 ECI 1.2.2 build Reloq-C@e79b00c`, so a
+extension writes into its status file), for example `ReLoq C 2.0.0 ECI 1.2.2 build Reloq-C@55072c05`, so a
 build always says which engine source it contains. If the submodule has uncommitted changes the line ends in
 `+dirty`.
 
