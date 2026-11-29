@@ -93,7 +93,7 @@ final class DictionaryEditorModel: ObservableObject {
 
     /// Saves the user's list; nil when it worked, otherwise a sentence for the user.
     private func save(_ list: [DictionaryEntry]) -> String? {
-        guard let store else { return "Couldn't save: storage unavailable." }
+        guard let store else { return "Couldn't save: " + DictionaryUpdater.noStorage }
         do {
             try store.save(list)
         } catch {

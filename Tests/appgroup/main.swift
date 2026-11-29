@@ -85,6 +85,19 @@ check(AppGroup.resolve(lists: [nil], profiles: P(own: [own, side], [[own, side]]
       "no container opens: still the first candidate (the same answer in both processes)")
 check(AppGroup.resolve(lists: [nil], profiles: P(own: ["*", ""], [["*", ""]]), defaultID: ios) == ios,
       "wildcards and empty names are not groups: the default")
+// An ALTAppGroups entry is used only when its container opens (iPhone and iPad pass `opens`)
+check(AppGroup.resolve(lists: [[alt]], profiles: P(own: [side], [[side]]), opens: { $0 == alt || $0 == side }, defaultID: ios) == alt,
+      "ALTAppGroups' group opens: it wins over a profile group that opens too")
+check(AppGroup.resolve(lists: [[alt]], profiles: P(own: [side], [[side]]), opens: { $0 == side }, defaultID: ios) == side,
+      "ALTAppGroups' group does not open (re-signed after AltStore): the profile's group that does")
+check(AppGroup.resolve(lists: [["group.someone.else", alt]], opens: { $0 == "group.someone.else" }, defaultID: ios) == "group.someone.else",
+      "the preferred ALTAppGroups entry does not open: another entry of the list that does")
+check(AppGroup.resolve(lists: [[alt]], profiles: .none, opens: { $0 == ios }, defaultID: ios) == ios,
+      "neither ALTAppGroups nor a profile opens, our own group does: our own group")
+check(AppGroup.resolve(lists: [[alt]], profiles: P(own: [side], [[side]]), opens: { _ in false }, defaultID: ios) == alt,
+      "nothing opens: ALTAppGroups' group, as without the check (both processes agree)")
+check(!AppGroup.unavailableReason.isEmpty && AppGroup.unavailableFix.hasSuffix("."),
+      "the no-storage reason and fix are sentences the app can say")
 check(AppGroup.resolve(lists: [nil, nil], profiles: .none, defaultID: ios) == ios
       && AppGroup.resolve(lists: [nil, nil], profiles: P(own: nil, []), defaultID: mac) == mac,
       "no profile: the default (iPhone and Mac)")
@@ -168,6 +181,14 @@ for (label, altGroups, appProfile, extProfile, want) in [
     let gApp = asProcess(app), gExt = asProcess(ext)
     check(gApp == want && gExt == want, "iPhone, \(label): the app (\(gApp)) and the extension (\(gExt)) both use \(want)")
 }
+do {   // an IPA AltStore prepared (ALTAppGroups in both Info.plists), then re-signed Sideloadly-style: the profiles
+       // grant another group and only that one's container opens. Before this check both processes took the
+       // listed group, which does not open: "storage unavailable".
+    let (app, ext) = makeIPhoneInstall("iphone-alt-resigned", alt: [alt], appProfile: [side], extProfile: [side])
+    let gApp = asProcess(app, opens: { $0 == side }), gExt = asProcess(ext, opens: { $0 == side })
+    check(gApp == side && gExt == side, "iPhone, AltStore's list left in a copy re-signed elsewhere: both use the group that opens (\(gApp), \(gExt))")
+}
+
 do {   // as the real process does it: only the granted group's container opens
     let (app, ext) = makeIPhoneInstall("iphone-opens", alt: nil, appProfile: [own, side], extProfile: [own, side])
     let gApp = asProcess(app, opens: { $0 == own }), gExt = asProcess(ext, opens: { $0 == own })

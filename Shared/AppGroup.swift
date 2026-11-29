@@ -82,18 +82,31 @@ enum AppGroup {
     }
 
     /// The same, given the ALTAppGroups lists themselves (nil = that bundle has none).
+    ///
+    /// With `opens` (iPhone and iPad), a group is used only if its container opens in this process: an
+    /// ALTAppGroups entry that does not (a copy AltStore prepared, then re-signed by something else, or one whose
+    /// group AltStore could not register) gives way to the profiles' groups, then to our own group, each tried the
+    /// same way. Only if none opens is the answer what it would have been without the check (the list's group, else
+    /// the first profile candidate, else the default), so the two processes still agree.
     static func resolve(lists: [[String]?], profiles: ProfileGroups = .none, opens: ((String) -> Bool)? = nil,
                         defaultID: String = defaultID) -> String {
+        var listed: [String] = []           // every ALTAppGroups entry, the preferred one of each list first
         for list in lists {
             let groups = (list ?? []).filter { !$0.isEmpty }
             if let g = groups.first(where: { $0.hasPrefix(iOSDefault) || $0.hasPrefix(defaultID) }) ?? groups.first {
-                return g
+                listed += [g] + groups.filter { $0 != g }
             }
         }
         let candidates = profileCandidates(profiles, defaultID: defaultID)
-        if let opens, let g = candidates.first(where: opens) { return g }
-        return candidates.first ?? defaultID
+        if let opens, let g = (listed + candidates + [defaultID]).first(where: opens) { return g }
+        return listed.first ?? candidates.first ?? defaultID
     }
+
+    /// What the app says when the container does not open (every candidate above failed): this process is not
+    /// entitled to any group the app could share with its voices, so neither the dictionary nor the settings can
+    /// reach them. Said after "no shared storage: ..."; the fix is a signing that keeps an app group.
+    static let unavailableReason = "this copy was signed without an app group it can use"
+    static let unavailableFix = "Install it with AltStore or SideStore, or sign it with an app group."
 
     // MARK: - Provisioning profiles
 

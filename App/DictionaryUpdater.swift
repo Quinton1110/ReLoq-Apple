@@ -193,6 +193,11 @@ final class DictionaryUpdater: ObservableObject {
             if reason == .manual { status = "Enter a GitHub link." }
             return
         }
+        // No shared storage: nothing could be installed where the voices read it, so say so before going to GitHub.
+        guard PronunciationDictionary.baseURL != nil else {
+            status = "Couldn't download: " + Self.noStorage
+            return
+        }
         isBusy = true
         defer {
             isBusy = false
@@ -238,6 +243,9 @@ final class DictionaryUpdater: ObservableObject {
 
     // MARK: - Network
 
+    /// No app group container (AppGroup.swift): why, and what fixes it. Checked before any network use.
+    nonisolated static let noStorage = "there's no shared storage, because \(AppGroup.unavailableReason). \(AppGroup.unavailableFix)"
+
     static func describe(_ error: Error) -> String {
         if let e = error as? DictionarySourceError {
             switch e {
@@ -246,7 +254,7 @@ final class DictionaryUpdater: ObservableObject {
             case .noFiles: return "no dictionary files found in that release."
             case .emptyFile(let f): return "\(f) came back empty."
             case .doesNotParse(let f): return "\(f) is not a valid dictionary."
-            case .noContainer: return "storage unavailable."
+            case .noContainer: return Self.noStorage
             case .notALink: return "That isn't a GitHub repository link."
             }
         }

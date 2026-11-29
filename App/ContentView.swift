@@ -249,7 +249,9 @@ struct ContentView: View {
                          : "No speech engine. Engine: \(EloquenceEngine.engineDescription).")
                         .font(.footnote)
                     if !store.isShared {
-                        Text("Settings can't be shared with the voices.")
+                        Text("Settings can't be shared with the voices: \(AppGroup.unavailableReason). \(AppGroup.unavailableFix)")
+                            .font(.footnote)
+                        Text("App group: \(AppGroup.id).")
                             .font(.footnote)
                     }
                 }
