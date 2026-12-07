@@ -27,8 +27,8 @@ GPL.
 The engine: ReLoq C
 -------------------
 
-The apps link ReLoq C, https://github.com/hozosch/Reloq-C, release 2.1.3
-(commit 46c0d1c), which includes this project's three fixes for Apple platforms
+The apps link ReLoq C, https://github.com/hozosch/Reloq-C, release 2.3.2
+(commit d6a2124), which includes this project's three fixes for Apple platforms
 (Engine/README.md lists them), built by Engine/apple.mk as a static library into one framework the
 app and its speech extension share. ReLoq C is a git submodule here, not copied
 in. Its
