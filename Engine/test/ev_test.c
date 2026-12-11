@@ -402,11 +402,12 @@ int main(int argc, char **argv)
       CHECK(strcmp(got, "the km game") == 0, "the pre-pass switch turns it off: \"%s\"", got); }
 
     /* Calories (ev_calories, ours, ahead of the pre-pass): a number followed by "Cal" or "cal" is calories, a bare
-       "Cal" is left alone; US English only, and the pre-pass switch turns it off with the rest */
+       "Cal" is left alone; US English only, and the pre-pass switch turns it off with the rest. A spaced number with
+       "Cal." is ReLoq C 2.4.1's own (hozosch/Reloq-C#85), so it reaches the engine as written */
     { static const struct { const char *in, *out; } K[] = {
         { "0 Cal", "0 calories" },                      { "Diet Coke, 0 Cal", "Diet Coke, 0 calories" },
         { "120 cal", "120 calories" },                  { "1 Cal", "1 calorie" },
-        { "1,200 Cal.", "1,200 calories." },            { "2.5 cal per gram", "2.5 calories per gram" },
+        { "2.5 cal per gram", "2.5 calories per gram" },
         { "0Cal", "0 calories" },                       { "Fries (320 Cal)", "Fries (320 calories)" },
         { "100-Cal pack", "100-calorie pack" },         { "100-200 Cal", "100-200 calories" },
         { "Calories 0 Cal", "Calories 0 calories" },    { "0 Cal \xe2\x80\xa2 12 oz", "0 calories   12 oz" },   /* a lone bullet is spaces (the pre-pass) */
@@ -417,17 +418,19 @@ int main(int argc, char **argv)
         { "3 Cal's", "3 Cal's" },                       { "B12 cal", "B12 cal" },
         { "a .50 cal rifle", "a .50 cal rifle" },       { "the local 5", "the local 5" },
         { "5 Cal\xc3\xa9", "5 Cal\xe9" },
-        /* Uber Eats writes "Cal." (accessibilityText "$0.00, 0 Cal.", text "$0.00 \u2022 0 Cal.", ranges "430 - 530 Cal."):
-           the stop goes where the sentence goes on, so neither "California" nor a false sentence end is left */
-        { "Pickles, $0.00, 0 Cal.", "Pickles, $0.00, 0 calories." },
-        { "Pickles, $0.00, 0 Cal., Add", "Pickles, $0.00, 0 calories, Add" },
-        { "$0.00 \xe2\x80\xa2 0 Cal.", "$0.00   0 calories." },
-        { "$6.80, 430 - 530 Cal.", "$6.80, 430 - 530 calories." },
-        { "$6.80, 430 - 530 Cal., 2 sides", "$6.80, 430 - 530 calories, 2 sides" },
-        { "It has 120 Cal. per serving", "It has 120 calories per serving" },
-        { "Big Mac, $8.00, 590 Cal. Popular", "Big Mac, $8.00, 590 calories. Popular" },
-        { "(0 Cal.)", "(0 calories)" },                 { "0 Cal.; 5 g fat", "0 calories; 5 g fat" },
-        { "Los Angeles, Cal., is big", "Los Angeles, California, is big" },   { "Cal.", "Cal." },
+        /* glued or hyphenated with a stop, which 2.4.1 reads as Cal: still ours, the stop where the sentence goes on */
+        { "0Cal.", "0 calories." },                     { "0Cal., Add", "0 calories, Add" },
+        { "a 100-Cal. pack", "a 100-calorie pack" },     { "(0Cal.)", "(0 calories)" },
+        /* Uber Eats' "Cal." after a spaced number ("$0.00, 0 Cal.", "$6.90 • 470 Cal.", "430 - 530 Cal."): the
+           engine's own since 2.4.1 (calories, its stop kept only where the sentence ends), so left as written */
+        { "Pickles, $0.00, 0 Cal.", "Pickles, $0.00, 0 Cal." },
+        { "Pickles, $0.00, 0 Cal., Add", "Pickles, $0.00, 0 Cal., Add" },
+        { "$0.00 \xe2\x80\xa2 0 Cal.", "$0.00   0 Cal." },
+        { "$6.90 \xe2\x80\xa2 470 Cal.", "$6.90   470 Cal." },
+        { "$6.80, 430 - 530 Cal.", "$6.80, 430 - 530 Cal." },
+        { "It has 120 Cal. per serving", "It has 120 Cal. per serving" },
+        { "1,200 Cal.", "1,200 Cal." },                 { "0\xc2\xa0" "Cal.", "0\xa0" "Cal." },
+        { "Los Angeles, Cal., is big", "Los Angeles, Cal., is big" },   { "Cal.", "Cal." },
       };
       char got[256]; int k, bad = 0;
       for (k = 0; k < (int)(sizeof K / sizeof K[0]); k++) {
@@ -441,23 +444,18 @@ int main(int argc, char **argv)
       ev_set_text_prepass(0); ev_text_fold("0 Cal", got, sizeof got); ev_set_text_prepass(1);
       CHECK(strcmp(got, "0 Cal") == 0, "calories: the pre-pass switch turns it off too: \"%s\"", got); }
 
-    /* Places and abbreviations (ev_places, ours, after calories): postal codes and "Cal." are places only in an
-       address; elsewhere the codes the engine would turn into names are spelled and "Cal." keeps a stop only where a
-       sentence can end; the rest of the corpus Quinton's 2026-11-29 request named, as the rule writes it */
+    /* Places and abbreviations (ev_places, ours, after calories): what is left of the 2026-11-29 rule on ReLoq C 2.4.1,
+       which reads abbreviations by context itself (hozosch/Reloq-C#85): a postal code in an address is the state's
+       name and its ZIP digit by digit (the community dictionary's IA, CA, SD, MA and PA would win over the engine's
+       own address reading), MicroSD with a capital is split, "ft." / "feat." before a name is "featuring" (the
+       pre-pass would make "ft." the spelled "FT."), "approx." before anything but a digit is "approximately" */
     { static const struct { const char *in, *out; } A[] = {
-        /* the misreadings */
-        { "WI-FI", "WiFi" },                            { "connect to WI-FI now", "connect to WiFi now" },
-        { "insert a microSD card", "insert a micro SD card" },   { "MICROSD", "MICRO SD" },
-        { "the rule turns Cal. into California", "the rule turns Cal into California" },
-        { "Cal. into", "Cal into" },                    { "Cal., then", "Cal, then" },
-        { "in. of rain", "in of rain" },                { "living in. LOL", "living in.  LOL" },
-        { "living in. lol", "living in lol" },          { "CO2 levels", "C O 2 levels" },
-        { "TX", "T X" },                                { "I live in TX now", "I live in T X now" },
-        { "MT", "M T" }, { "ND", "N D" }, { "SC", "S C" }, { "WA", "W A" }, { "IL", "I L" }, { "UT", "U T" },
-        { "FL", "F L" }, { "GA release", "G A release" },
+        /* ours */
+        { "a MicroSD card", "a Micro SD card" },        { "MICROSD", "MICRO SD" },     { "MiniSD", "Mini SD" },
         { "a song ft. Drake", "a song featuring Drake" },        { "a song feat. Drake", "a song featuring Drake" },
-        { "Ft. Worth", "Fort Worth" },                  { "approx. 4", "approximately 4" },
-        { "approx. Then", "approximately. Then" },
+        { "song ft Drake", "song featuring Drake" },
+        { "approx. $5", "approximately $5" },           { "approx. five", "approximately five" },
+        { "approx. Then", "approximately. Then" },      { "it is approx.", "it is approximately." },
         /* addresses: the state's name, the ZIP digit by digit */
         { "Sioux City, IA 51101", "Sioux City, Iowa 5 1 1 0 1" },
         { "Portland, OR 97201", "Portland, Oregon 9 7 2 0 1" },
@@ -466,12 +464,24 @@ int main(int argc, char **argv)
         { "Baltimore, MD 21201", "Baltimore, Maryland 2 1 2 0 1" },
         { "Tulsa, OK 74103", "Tulsa, Oklahoma 7 4 1 0 3" },
         { "Indianapolis, IN 46204", "Indianapolis, Indiana 4 6 2 0 4" },
+        { "Sacramento, CA 95814", "Sacramento, California 9 5 8 1 4" },
         { "Seattle, WA", "Seattle, Washington" },       { "Seattle, WA.", "Seattle, Washington." },
+        { "Des Moines, IA", "Des Moines, Iowa" },       { "Los Angeles, CA", "Los Angeles, California" },
         { "Dallas, TX, then home", "Dallas, Texas, then home" },
-        { "Los Angeles, Cal.", "Los Angeles, California." },
-        { "Los Angeles, Cal. 90001", "Los Angeles, California 9 0 0 0 1" },
         { "St. Paul, MN", "St. Paul, Minnesota" },
-        /* left as they were: the engine already reads them right, or they are not places */
+        /* the engine's own since 2.4.1, left as they were */
+        { "WI-FI", "WI-FI" },                           { "connect to WI-FI now", "connect to WI-FI now" },
+        { "insert a microSD card", "insert a microSD card" },    { "a microSDXC card", "a microSDXC card" },
+        { "the rule turns Cal. into California", "the rule turns Cal. into California" },
+        { "Cal. into", "Cal. into" },                   { "Cal., then", "Cal., then" },
+        { "in. of rain", "in. of rain" },               { "living in. LOL", "living in. LOL" },
+        { "living in. lol", "living in. lol" },         { "living in. Then we left", "living in. Then we left" },
+        { "CO2 levels", "CO2 levels" },                 { "TX", "TX" },           { "I live in TX now", "I live in TX now" },
+        { "MT", "MT" }, { "ND", "ND" }, { "SC", "SC" }, { "WA", "WA" }, { "IL", "IL" }, { "UT", "UT" }, { "FL", "FL" },
+        { "GA release", "GA release" },                 { "I flew to TX.", "I flew to TX." },
+        { "Ft. Worth", "Ft. Worth" },                   { "approx. 4", "approx. 4" },
+        { "Los Angeles, Cal.", "Los Angeles, Cal." },   { "Los Angeles, Cal. 90001", "Los Angeles, Cal. 90001" },
+        /* left as they were: the engine reads them right, or they are not places */
         { "the SD card is full", "the SD card is full" },        { "the CA DMV", "the CA DMV" },
         { "Wi-Fi", "Wi-Fi" }, { "WiFi", "WiFi" }, { "Wi Fi", "Wi Fi" }, { "wi-fi", "wi-fi" },
         { "2 in. of rain", "2 in. of rain" },           { "sec 3", "sec 3" },     { "wait 3 sec", "wait 3 sec" },
@@ -490,7 +500,6 @@ int main(int argc, char **argv)
         { "Boston, MA", "Boston, MA" },                 { "your Apple ID, then", "your Apple ID, then" },
         { "ID.me", "ID.me" }, { "WA_OWNER_PN", "WA_OWNER_PN" }, { "Member_ID.", "Member_ID." },
         { "TX-based", "TX-based" },                     { "I went to Cal. It was great", "I went to Cal. It was great" },
-        { "living in. Then we left", "living in.  Then we left" },
       };
       char got[256]; int k, bad = 0;
       for (k = 0; k < (int)(sizeof A / sizeof A[0]); k++) {

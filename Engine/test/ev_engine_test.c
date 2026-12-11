@@ -774,25 +774,24 @@ int main(void)
         ev_set_text_prepass(1);
         CHECK(same_pcm(gb_cal, gb_raw), "calories: British English untouched (%d frames)", gb_cal.n);
         /* Uber Eats' "0 Cal." with the label going on after it: ReLoq C 2.3.2's abbreviation rule said "California"
-           ([.2kAl.0X.1fcr.0nyx]) without our rule; 2.4.1 says "calories" itself (hozosch/Reloq-C#85), and with our
-           rule it is "calories" whichever way Abbreviation dictionary is */
+           ([.2kAl.0X.1fcr.0nyx]) and our rule made it calories; 2.4.1 says "calories" itself (hozosch/Reloq-C#85), so
+           the text now reaches it as written, and with Abbreviation dictionary off it is read as written ("Cal") */
         {
             const char *uber = "Pickles, $0.00, 0 Cal., Add";
-            char folded[256], raw[1024], ours[1024], ours_off[1024], la[1024];
+            char folded[256], raw[1024], raw_off[1024], la[1024];
             ev_voice *u;
             buf_t a2, b2;
             ev_text_fold(uber, folded, sizeof folded);
             u = ev_voice_open(1);
             strncpy(raw, phonemes(u, uber), sizeof raw - 1); raw[sizeof raw - 1] = 0;       /* the text as it was */
-            strncpy(ours, phonemes(u, folded), sizeof ours - 1); ours[sizeof ours - 1] = 0;
             ev_set_abbreviations(0); { buf_t t = say(u, "x", vp, 0, &rc); free(t.pcm); }
-            strncpy(ours_off, phonemes(u, folded), sizeof ours_off - 1); ours_off[sizeof ours_off - 1] = 0;
+            strncpy(raw_off, phonemes(u, uber), sizeof raw_off - 1); raw_off[sizeof raw_off - 1] = 0;
             ev_set_abbreviations(1); { buf_t t = say(u, "x", vp, 0, &rc); free(t.pcm); }
             strncpy(la, phonemes(u, "Los Angeles, Cal., is big"), sizeof la - 1); la[sizeof la - 1] = 0;
             ev_voice_close(u);
-            CHECK(strstr(raw, "lx.0riz") && !strstr(raw, "fcr.0nyx") && !strstr(ours, "fcr.0nyx") && strstr(ours, "lx.0riz")
-                  && !strstr(ours_off, "fcr.0nyx"),
-                  "calories: \"%s\" is calories in the engine itself (%s), and with our rule with abbreviations on and off",
+            CHECK(strcmp(folded, uber) == 0 && strstr(raw, "lx.0riz") && !strstr(raw, "fcr.0nyx")
+                  && !strstr(raw_off, "fcr.0nyx") && !strstr(raw_off, "lx.0riz"),
+                  "calories: \"%s\" reaches the engine as written, which says calories (%s), and Cal with abbreviations off",
                   uber, raw);
             CHECK(strstr(la, "fcr.0nyx") != NULL, "calories: \"Cal.\" with no number keeps the engine's reading (%s)", la);
             u = ev_voice_open(1); a2 = say(u, uber, vp, 0, &rc); ev_voice_close(u);
@@ -806,12 +805,14 @@ int main(void)
 
     /* 13. places and abbreviations (ev_places) through the real engine, with no dictionary loaded: what each item
        SAYS, by phonemes - a word "is said" when its own phonemes (stress marks aside) are in the item's. The
-       misreadings are gone, the expansions worth keeping stay, and no abbreviation's stop is left as a false full
-       stop. */
+       misreadings are gone (since ReLoq C 2.4.1 mostly by the engine's own context rules), the expansions worth
+       keeping stay, and no abbreviation's stop is left as a false full stop ("in. of rain": 2.4.1 itself reads "in"
+       and a sentence end). Then, with DICT_DIR, why the address rule stays: the community dictionary's IA wins over
+       the engine's own address reading. */
     if (ev_engine_present()) {
         static const struct { const char *text, *must, *mustnot; int stops; } P[] = {
             { "connect to WI-FI now", NULL, "Wisconsin", 0 },     { "the rule turns Cal. into it", NULL, "California", 0 },
-            { "in. of rain", NULL, "inches", 0 },                 { "living in. LOL", NULL, "inches", 1 },
+            { "in. of rain", NULL, "inches", 1 },                 { "living in. LOL", NULL, "inches", 1 },
             { "I live in TX now", NULL, "Texas", 0 },             { "the GA release", NULL, "Georgia", 0 },
             { "the WA office", NULL, "Washington", 0 },           { "Jane Smith, MD", NULL, "Maryland", 0 },
             { "Sioux City, IA 51101", "Iowa", NULL, 0 },          { "Boston, MA 02108", "Massachusetts", NULL, 0 },
@@ -821,8 +822,11 @@ int main(void)
             { "St. Louis", "saint", NULL, 0 },                    { "Main St.", "street", NULL, 0 },          
             { "Jan. 5 at noon", "January", NULL, 0 },             { "Lakers vs. Celtics", "versus", NULL, 0 },
             { "approx. 4", "approximately", NULL, 0 },            { "Ft. Worth", "fort", NULL, 0 },
-            { "a song ft. Drake", "featuring", NULL, 0 },
-            { "Mr. Lee is here", "mister", NULL, 0 },
+            { "a song ft. Drake", "featuring", NULL, 0 },         { "a song feat. Drake", "featuring", NULL, 0 },
+            { "Mr. Lee is here", "mister", NULL, 0 },             { "I flew to TX.", "Texas", NULL, 0 },
+            { "insert a MicroSD card", "micro", NULL, 0 },        { "approx. $5", "approximately", NULL, 0 },
+            { "It has 120 Cal. per serving", "calories", NULL, 0 },
+            { "$6.90 \xe2\x80\xa2 470 Cal.", "calories", NULL, 0 },
         };
         ev_voice *v = ev_voice_open(1);
         int k, bad = 0;
@@ -854,6 +858,30 @@ int main(void)
         ev_voice_close(v);
         CHECK(bad == 0, "places and abbreviations in the real engine: %d of %d say what they should, with no false full stop",
               (int)(sizeof P / sizeof P[0]) - bad, (int)(sizeof P / sizeof P[0]));
+        if (dir && *dir) {
+            const char *addr = "Sioux City, IA 51101";
+            char mainp[1024], rootp[1024], abbrp[1024], folded[256], raw[2048], ours[2048], iowa[512];
+            snprintf(mainp, sizeof mainp, "%s/ENUmain.dic", dir);
+            snprintf(rootp, sizeof rootp, "%s/ENURoot.dic", dir);
+            snprintf(abbrp, sizeof abbrp, "%s/ENUabbr.dic", dir);
+            ev_dict_configure(mainp, rootp, abbrp);
+            v = ev_voice_open(1);
+            { ev_voice_params vp; buf_t t; ev_voice_preset_params(v, &vp); t = say(v, addr, vp, 0, &rc); free(t.pcm); }
+            ev_text_fold(addr, folded, sizeof folded);
+            strncpy(raw, phonemes(v, addr), sizeof raw - 1); raw[sizeof raw - 1] = 0;
+            strncpy(ours, phonemes(v, folded), sizeof ours - 1); ours[sizeof ours - 1] = 0;
+            strncpy(iowa, phonemes(v, "Iowa"), sizeof iowa - 1); iowa[sizeof iowa - 1] = 0;
+            ev_voice_close(v);
+            ev_dict_configure(NULL, NULL, NULL);
+            {
+                const char *iw = strchr(iowa, '[');
+                char key[64] = "";
+                if (iw) { size_t k2 = strcspn(iw, "]"); if (k2 < sizeof key) { memcpy(key, iw, k2); key[k2] = 0; } }
+                CHECK(key[0] && strstr(ours, key) && !strstr(raw, key),
+                      "places with the community dictionary: \"%s\" says Iowa through our rule (%s), not as written (%s)",
+                      addr, ours, raw);
+            }
+        }
     }
 
     printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
