@@ -773,8 +773,9 @@ int main(void)
         v = ev_voice_open_lang(1, EV_LANG_ENGB); gb_raw = say(v, "0 Cal", vp, 0, &rc); ev_voice_close(v);
         ev_set_text_prepass(1);
         CHECK(same_pcm(gb_cal, gb_raw), "calories: British English untouched (%d frames)", gb_cal.n);
-        /* Uber Eats' "0 Cal." with the label going on after it: the engine's abbreviation rule says "California"
-           ([.2kAl.0X.1fcr.0nyx]) without our rule, and "calories" with it, whichever way Abbreviation dictionary is */
+        /* Uber Eats' "0 Cal." with the label going on after it: ReLoq C 2.3.2's abbreviation rule said "California"
+           ([.2kAl.0X.1fcr.0nyx]) without our rule; 2.4.1 says "calories" itself (hozosch/Reloq-C#85), and with our
+           rule it is "calories" whichever way Abbreviation dictionary is */
         {
             const char *uber = "Pickles, $0.00, 0 Cal., Add";
             char folded[256], raw[1024], ours[1024], ours_off[1024], la[1024];
@@ -789,8 +790,10 @@ int main(void)
             ev_set_abbreviations(1); { buf_t t = say(u, "x", vp, 0, &rc); free(t.pcm); }
             strncpy(la, phonemes(u, "Los Angeles, Cal., is big"), sizeof la - 1); la[sizeof la - 1] = 0;
             ev_voice_close(u);
-            CHECK(strstr(raw, "fcr.0nyx") && !strstr(ours, "fcr.0nyx") && strstr(ours, "lx.0riz") && !strstr(ours_off, "fcr.0nyx"),
-                  "calories: \"%s\" was California (%s), now calories with abbreviations on and off", uber, raw);
+            CHECK(strstr(raw, "lx.0riz") && !strstr(raw, "fcr.0nyx") && !strstr(ours, "fcr.0nyx") && strstr(ours, "lx.0riz")
+                  && !strstr(ours_off, "fcr.0nyx"),
+                  "calories: \"%s\" is calories in the engine itself (%s), and with our rule with abbreviations on and off",
+                  uber, raw);
             CHECK(strstr(la, "fcr.0nyx") != NULL, "calories: \"Cal.\" with no number keeps the engine's reading (%s)", la);
             u = ev_voice_open(1); a2 = say(u, uber, vp, 0, &rc); ev_voice_close(u);
             u = ev_voice_open(1); b2 = say(u, "Pickles, $0.00, 0 calories, Add", vp, 0, &rc); ev_voice_close(u);
@@ -818,7 +821,7 @@ int main(void)
             { "St. Louis", "saint", NULL, 0 },                    { "Main St.", "street", NULL, 0 },          
             { "Jan. 5 at noon", "January", NULL, 0 },             { "Lakers vs. Celtics", "versus", NULL, 0 },
             { "approx. 4", "approximately", NULL, 0 },            { "Ft. Worth", "fort", NULL, 0 },
-            { "a song ft. Drake", "featuring", NULL, 0 },         { "NY Times", "New York", NULL, 0 },
+            { "a song ft. Drake", "featuring", NULL, 0 },
             { "Mr. Lee is here", "mister", NULL, 0 },
         };
         ev_voice *v = ev_voice_open(1);

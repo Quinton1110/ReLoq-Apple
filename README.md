@@ -94,7 +94,7 @@ What we measured behind those (on an iPhone and on a Mac; the iPhone's output wa
 
 ## Engine fixes for Apple platforms
 
-ReLoq C is used at release 2.3.2, straight from its own repository. Earlier releases of this app carried three fixes for Apple platforms on top of ReLoq C; ReLoq C 2.0 includes all three (Engine/README.md has the details). The two that matter most:
+ReLoq C is used at release 2.4.1, straight from its own repository. Earlier releases of this app carried three fixes for Apple platforms on top of ReLoq C; ReLoq C 2.0 includes all three (Engine/README.md has the details). The two that matter most:
 
 - Silence after many interruptions, ported from openEVV. On Apple systems the engine never gave back the 4 MB of working memory it sets aside for each thread that speaks through it. A host that cut speech off from new threads used up the engine's memory after about 64 of them, and the voice stayed silent until it was restarted. Now that memory is freed when the thread ends.
 - A crash in setNonSequential on Apple arm64. One rule function takes a variable number of arguments but is called as if it had fixed ones. Apple's arm64 passes such arguments differently from Android and Linux, so the function read garbage: the iPhone crashed creating its first US English voice, and a build without link-time optimisation gave wrong or refused speech. On Apple arm64 it now takes fixed arguments. Other platforms are unchanged.

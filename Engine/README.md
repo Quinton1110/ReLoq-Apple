@@ -2,7 +2,7 @@
 
 The speech engine is **ReLoq C** by Karl Eick (https://github.com/hozosch/Reloq-C, GPL-3.0-or-later). It is
 in this repository as a git submodule, `Engine/Reloq-C`, pinned to the exact commit the app is built
-with: ReLoq C release 2.3.2 (upstream commit d6a2124), straight from https://github.com/hozosch/Reloq-C. The
+with: ReLoq C release 2.4.1 (upstream commit 077f65f), straight from https://github.com/hozosch/Reloq-C. The
 build script for Apple platforms, `Engine/apple.mk`, is in this repository.
 
 Releases before 2.0 were built from a fork carrying three fixes for Apple platforms. ReLoq C 2.0.0 and later contain all
@@ -33,7 +33,7 @@ result to where project.yml looks for it (both are build products and are not co
 | `Engine/reloq-include/` | `eci.h`, `reloq_eci.h`, and `reloq_build.h` (the ReLoq C commit and release) |
 
 `reloq_build.h` puts the ReLoq C commit into the engine line the app shows under "This build" (and the
-extension writes into its status file), for example `ReLoq C 2.3.2 ECI 1.2.2 build Reloq-C@d6a2124f`, so a
+extension writes into its status file), for example `ReLoq C 2.4.1 ECI 1.2.2 build Reloq-C@077f65fe`, so a
 build always says which engine source it contains. If the submodule has uncommitted changes the line ends in
 `+dirty`.
 

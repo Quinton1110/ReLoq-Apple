@@ -16,7 +16,7 @@ test: bridge-test ssml-test userdict-test appgroup-test dictcopies-test
 
 # ReLoq C from the submodule -> Engine/reloq.xcframework + Engine/reloq-include (eci.h, reloq_eci.h,
 # reloq_build.h). reloq_build.h names the ReLoq C commit, which the app shows as its engine line
-# ("ReLoq C 2.3.2 ECI 1.2.2 build Reloq-C@<commit>"); "+dirty" when the submodule has changes.
+# ("ReLoq C 2.4.1 ECI 1.2.2 build Reloq-C@<commit>"); "+dirty" when the submodule has changes.
 engine:
 	@test -f $(RELOQ)/include/eci.h || { echo "Engine/Reloq-C is empty: run git submodule update --init"; exit 1; }
 	$(MAKE) -f Engine/apple.mk RELOQ=$(CURDIR)/$(RELOQ) OUT=$(CURDIR)/build/reloq -j$(JOBS) xcframework
